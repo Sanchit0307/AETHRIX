@@ -7,81 +7,79 @@ export interface StickmanPose {
   neckY: number
   hipX: number
   hipY: number
-  /** Active/web-shooting arm (shoulder -> elbow -> hand) */
   leadArmD: string
   handX: number
   handY: number
-  /** Secondary balance arm */
   trailArmD: string
-  /** Two articulated legs */
   frontLegD: string
   backLegD: string
 }
 
 /**
- * Computes a sleek, minimal articulated stickman pose (~34px tall)
- * driven strictly by live swing velocity, attachment angle, and subtle phase.
+ * Refined minimal editorial stickman (~36px tall, ~1:7.5 human silhouette).
+ * Driven cleanly by existing physics state — zero cartoonish proportions.
  */
 export function computeStickmanPose(
   body: SwingPhysicsBody,
   timeSec: number,
 ): StickmanPose {
   const speed = Math.hypot(body.vx, body.vy)
-  const clampedVx = Math.max(-700, Math.min(700, body.vx))
-  const clampedVy = Math.max(-700, Math.min(700, body.vy))
+  const clampedVx = Math.max(-720, Math.min(720, body.vx))
+  const clampedVy = Math.max(-720, Math.min(720, body.vy))
+  const accelLagX = Math.max(-5.5, Math.min(5.5, -body.ax * 0.0022))
 
-  // Lean body naturally into the swing direction without flipping upside-down.
-  const leanTarget = (clampedVx / 700) * 0.56
-  const bodyAngle = body.attached
-    ? leanTarget
-    : leanTarget * 0.85
-
+  const bodyAngle = body.smoothedAngle
   const sinA = Math.sin(bodyAngle)
   const cosA = Math.cos(bodyAngle)
 
   const hipX = body.x
-  const hipY = body.y + 6
+  const hipY = body.y + 6.5
 
-  const torsoLen = 12.5
+  const torsoLen = 13.5
   const neckX = hipX + sinA * torsoLen
   const neckY = hipY - cosA * torsoLen
 
-  const headOffset = 6.2
+  // Proportional slender head offset above collar
+  const headOffset = 5.4
   const headX = neckX + sinA * headOffset
   const headY = neckY - cosA * headOffset
 
-  const shoulderX = hipX + sinA * (torsoLen * 0.88)
-  const shoulderY = hipY - cosA * (torsoLen * 0.88)
+  const shoulderX = hipX + sinA * (torsoLen * 0.9)
+  const shoulderY = hipY - cosA * (torsoLen * 0.9)
 
-  // Lead arm reaches directly toward anchor while swinging; trails dynamically when airborne.
-  let handX = shoulderX + 9
+  // Slight perpendicular shoulder width for graceful silhouette separation
+  const shOffX = cosA * 1.4
+  const shOffY = sinA * 1.4
+
+  let handX = shoulderX + 8.5
   let handY = shoulderY + 4
-  let leadElbowX = shoulderX + 5
-  let leadElbowY = shoulderY + 2
+  let leadElbowX = shoulderX + 4.5
+  let leadElbowY = shoulderY + 1.8
 
   if (body.attached) {
-    const adx = body.anchorX - shoulderX
-    const ady = body.anchorY - shoulderY
+    const adx = body.anchorX - (shoulderX + shOffX)
+    const ady = body.anchorY - (shoulderY + shOffY)
     const adist = Math.hypot(adx, ady) || 1
     const dirX = adx / adist
     const dirY = ady / adist
 
-    const reach = 14.5
-    handX = shoulderX + dirX * reach
-    handY = shoulderY + dirY * reach
-    leadElbowX = shoulderX + dirX * (reach * 0.52) - dirY * 1.4
-    leadElbowY = shoulderY + dirY * (reach * 0.52) + dirX * 1.4
+    const reach = 14.4 + body.tension * 1.1
+    const elbowBend = (1 - body.tension) * 2.0
+    handX = shoulderX + shOffX + dirX * reach
+    handY = shoulderY + shOffY + dirY * reach
+    leadElbowX = shoulderX + shOffX + dirX * (reach * 0.5) - dirY * elbowBend
+    leadElbowY = shoulderY + shOffY + dirY * (reach * 0.5) + dirX * elbowBend
   } else {
     const spread = Math.min(1, speed / 420)
-    const wave = Math.sin(timeSec * 5.2) * 1.4
+    const driftWave = Math.sin(timeSec * 4.5) * 1.1
     const dirSign = clampedVx >= 0 ? 1 : -1
-    handX = shoulderX + dirSign * (8 + spread * 4)
-    handY = shoulderY - 3 - spread * 4 + wave
-    leadElbowX = shoulderX + dirSign * 4.5
-    leadElbowY = shoulderY - 1 + wave * 0.5
+    handX = shoulderX + shOffX + dirSign * (7.2 + spread * 4.2) + accelLagX * 0.35
+    handY = shoulderY + shOffY - 2.2 - spread * 4.0 + driftWave
+    leadElbowX = shoulderX + shOffX + dirSign * 4.0
+    leadElbowY = shoulderY + shOffY - 0.6 + driftWave * 0.4
   }
 
-  // Trailing arm counterbalances opposite the horizontal velocity.
+  // Secondary arm balances naturally opposite velocity & anchor pull
   const trailSign = body.attached
     ? body.anchorX >= shoulderX
       ? -1
@@ -89,28 +87,33 @@ export function computeStickmanPose(
     : clampedVx >= 0
       ? -1
       : 1
-  const trailSwing = Math.sin(timeSec * 4.2 + 0.8) * 1.8
-  const trailHandX = shoulderX + trailSign * (10 + Math.min(4, speed * 0.006))
-  const trailHandY = shoulderY + 7 - Math.min(6, Math.abs(clampedVx) * 0.009) + trailSwing
-  const trailElbowX = shoulderX + trailSign * 5.5
-  const trailElbowY = shoulderY + 3.5 + trailSwing * 0.5
+  const trailWave = Math.sin(timeSec * 3.6 + 0.9) * 1.2
+  const trailStartX = shoulderX - shOffX
+  const trailStartY = shoulderY - shOffY
+  const trailHandX =
+    trailStartX + trailSign * (9.2 + Math.min(4.0, speed * 0.005)) + accelLagX * 0.45
+  const trailHandY =
+    trailStartY + 6.4 - Math.min(5.2, Math.abs(clampedVx) * 0.008) + trailWave
+  const trailElbowX = trailStartX + trailSign * 5.0 + accelLagX * 0.22
+  const trailElbowY = trailStartY + 3.0 + trailWave * 0.4
 
-  // Legs: dynamic tuck when pulling high speed into a swing, flowing split when airborne.
-  const momentumLag = (-clampedVx / 700) * 8.5
-  const tuck = Math.min(1, speed / 680)
+  // Refined leg length (~16px split articulated) with subtle acceleration response
+  const velLag = (-clampedVx / 720) * 7.8 + accelLagX * 0.65
+  const tuck = Math.min(1, speed / 680) * (body.attached ? 0.52 + body.tension * 0.42 : 0.62)
   const strideWave = body.attached
-    ? Math.sin(timeSec * 3.8) * 1.5
-    : Math.sin(timeSec * 6.0) * 2.6
+    ? Math.sin(timeSec * 3.2) * 1.0
+    : Math.sin(timeSec * 5.2) * 1.9
+  const upwardLift = clampedVy < -100 ? Math.min(2.8, (-clampedVy - 100) * 0.0075) : 0
 
-  const frontKneeX = hipX + 4.5 + momentumLag * 0.55 + strideWave * 0.4
-  const frontKneeY = hipY + 7.5 - tuck * 2.8 - (clampedVy < -120 ? 1.8 : 0)
-  const frontFootX = frontKneeX - 2.2 + momentumLag * 0.65
-  const frontFootY = frontKneeY + 7.2 - tuck * 1.6
+  const frontKneeX = hipX + 3.8 + velLag * 0.5 + strideWave * 0.3
+  const frontKneeY = hipY + 8.0 - tuck * 2.8 - upwardLift
+  const frontFootX = frontKneeX - 1.5 + velLag * 0.65
+  const frontFootY = frontKneeY + 7.6 - tuck * 1.6
 
-  const backKneeX = hipX - 4.2 + momentumLag * 0.48 - strideWave * 0.4
-  const backKneeY = hipY + 8.5 - tuck * 1.6
-  const backFootX = backKneeX - 3.6 + momentumLag * 0.85
-  const backFootY = backKneeY + 7.5 - tuck * 1.2
+  const backKneeX = hipX - 3.6 + velLag * 0.42 - strideWave * 0.3
+  const backKneeY = hipY + 8.8 - tuck * 1.5
+  const backFootX = backKneeX - 2.9 + velLag * 0.8
+  const backFootY = backKneeY + 7.8 - tuck * 1.2
 
   const fmt = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`
 
@@ -121,10 +124,10 @@ export function computeStickmanPose(
     neckY,
     hipX,
     hipY,
-    leadArmD: `M ${fmt(shoulderX, shoulderY)} L ${fmt(leadElbowX, leadElbowY)} L ${fmt(handX, handY)}`,
+    leadArmD: `M ${fmt(shoulderX + shOffX, shoulderY + shOffY)} L ${fmt(leadElbowX, leadElbowY)} L ${fmt(handX, handY)}`,
     handX,
     handY,
-    trailArmD: `M ${fmt(shoulderX, shoulderY)} L ${fmt(trailElbowX, trailElbowY)} L ${fmt(trailHandX, trailHandY)}`,
+    trailArmD: `M ${fmt(trailStartX, trailStartY)} L ${fmt(trailElbowX, trailElbowY)} L ${fmt(trailHandX, trailHandY)}`,
     frontLegD: `M ${fmt(hipX, hipY)} L ${fmt(frontKneeX, frontKneeY)} L ${fmt(frontFootX, frontFootY)}`,
     backLegD: `M ${fmt(hipX, hipY)} L ${fmt(backKneeX, backKneeY)} L ${fmt(backFootX, backFootY)}`,
   }

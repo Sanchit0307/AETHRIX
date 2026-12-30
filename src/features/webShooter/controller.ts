@@ -9,6 +9,7 @@ import {
   releaseBody,
   stepSwingPhysics,
 } from '@/features/webShooter/physics'
+import { computeStickmanPose } from '@/features/webShooter/stickman'
 import type {
   WebShooterController,
   WebShooterFrameState,
@@ -253,7 +254,8 @@ function createWebShooterController(): WebShooterController {
     if (pointerId !== undefined && activePointerId !== pointerId) return
     if (!body.attached) return
 
-    releaseBody(body)
+    const pose = computeStickmanPose(body, performance.now() / 1000)
+    releaseBody(body, pose.handX, pose.handY)
     activePointerId = null
     activeAnchorKey = null
     setState('airborne')
@@ -277,7 +279,38 @@ function createWebShooterController(): WebShooterController {
 
   const handleResize = () => {
     if (!active) return
+    const w = window.innerWidth
+    const h = window.innerHeight
     refreshAnchors()
+    if (body.visible && w >= 120 && h >= 120) {
+      body.x = Math.max(28, Math.min(w - 28, body.x))
+      body.y = Math.max(76, Math.min(h - 34, body.y))
+      if (body.attached) {
+        body.anchorX = Math.max(12, Math.min(w - 12, body.anchorX))
+        body.anchorY = Math.max(60, Math.min(h - 20, body.anchorY))
+      }
+    }
+  }
+
+  const handleVisibilityChange = () => {
+    if (document.hidden && active) {
+      releaseActiveWeb()
+      pointer.tracked = false
+    }
+  }
+
+  const handleContextMenu = () => {
+    if (active && body.attached) {
+      releaseActiveWeb()
+    }
+  }
+
+  const handleScroll = () => {
+    if (!active) return
+    // Keep the currently attached anchor locked during scroll to prevent teleportation.
+    if (!body.attached) {
+      refreshAnchors()
+    }
   }
 
   const handleWindowBlur = () => {
@@ -295,8 +328,10 @@ function createWebShooterController(): WebShooterController {
     window.addEventListener('dragstart', handleDragStart)
     document.addEventListener('selectstart', handleSelectStart)
     window.addEventListener('resize', handleResize, { passive: true })
-    window.addEventListener('scroll', handleResize, { passive: true })
+    window.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('blur', handleWindowBlur)
+    window.addEventListener('contextmenu', handleContextMenu)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     document.addEventListener('mouseleave', handlePointerLeave)
   }
 
@@ -310,8 +345,10 @@ function createWebShooterController(): WebShooterController {
     window.removeEventListener('dragstart', handleDragStart)
     document.removeEventListener('selectstart', handleSelectStart)
     window.removeEventListener('resize', handleResize)
-    window.removeEventListener('scroll', handleResize)
+    window.removeEventListener('scroll', handleScroll)
     window.removeEventListener('blur', handleWindowBlur)
+    window.removeEventListener('contextmenu', handleContextMenu)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
     document.removeEventListener('mouseleave', handlePointerLeave)
     pointer.tracked = false
   }
@@ -321,9 +358,14 @@ function createWebShooterController(): WebShooterController {
     body.visible = false
     body.vx = 0
     body.vy = 0
+    body.ax = 0
+    body.ay = 0
+    body.smoothedAngle = 0
     body.tension = 0
     body.shootProgress = 0
+    body.attachBlend = 0
     body.attachedAgeMs = 0
+    body.releasingStrand = null
     body.trail.length = 0
     activePointerId = null
     activeAnchorKey = null
@@ -349,6 +391,11 @@ function createWebShooterController(): WebShooterController {
       showHud('DESKTOP POINTER REQUIRED')
       return
     }
+    if (prefersReducedMotion()) {
+      introOpen = false
+      showHud('REDUCED MOTION ENABLED')
+      return
+    }
     introOpen = false
     active = true
     interactionState = 'aiming'
@@ -369,6 +416,9 @@ function createWebShooterController(): WebShooterController {
     resetBody()
     setWebsiteIsolation(false)
     showHud('WEB SHOOTER DISENGAGED')
+    // Return keyboard focus cleanly to the navbar game trigger if present.
+    const trigger = document.querySelector<HTMLElement>('[title="Play AETHRIX"]')
+    trigger?.focus({ preventScroll: true })
   }
 
   const toggle = () => {
@@ -435,6 +485,9 @@ function createWebShooterController(): WebShooterController {
     getBody: () => body,
     setFrameListener: (listener) => {
       frameListener = listener
+      if (listener && active) {
+        pushFrame(performance.now() / 1000)
+      }
     },
     openIntro,
     closeIntro,

@@ -13,6 +13,7 @@ export type WebShooterHudMessage =
   | 'WEB SHOOTER ARMED'
   | 'WEB SHOOTER DISENGAGED'
   | 'DESKTOP POINTER REQUIRED'
+  | 'REDUCED MOTION ENABLED'
   | null
 
 export interface WebShooterPointer {

@@ -98,12 +98,12 @@ export function Navigation() {
             className="hidden h-8 w-8 items-center justify-center rounded-sm border border-transparent text-silver-grey transition-all duration-200 hover:border-starlight/25 hover:bg-starlight/8 hover:text-frost-white md:inline-flex"
           >
             <svg
-              width="16"
-              height="16"
+              width="15"
+              height="15"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.4"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"

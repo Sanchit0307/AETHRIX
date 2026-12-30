@@ -22,18 +22,18 @@ const MAX_ANCHOR_SLOTS = 12
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 /**
- * Isolated Game Mode overlay:
- * - Uses the single shared webShooterController singleton.
- * - Captures pointer input while active (pointer-events-auto, z-[45]) so underlying
- *   clicks/selection/drags are locked, while wheel events still scroll vertically.
- * - Renders a minimal articulated SVG stickman (replaces the ball completely)
- *   with live tension-curved dual-filament web shooting from its outstretched hand.
+ * Refined Game Mode visual overlay:
+ * - Thin, precise white-silver SVG stickman with front/back limb depth separation.
+ * - Ultra-fine dual-filament tension web with subtle depth halo (no neon/thick ropes).
+ * - Crisp architectural anchor lock ticks and restrained latch/release transitions.
+ * - Subtle edge frame + minimal Exit pill identifying active Game Mode without large HUD.
  */
 export function WebShooterOverlay() {
   const [snapshot, setSnapshot] = useState<WebShooterSnapshot>(INITIAL_SNAPSHOT)
   const reducedMotion = useReducedMotion()
 
   const anchorLayerRef = useRef<SVGGElement>(null)
+  const activeLockCrossRef = useRef<SVGGElement>(null)
   const glowPathRef = useRef<SVGPathElement>(null)
   const mainPathRef = useRef<SVGPathElement>(null)
   const corePathRef = useRef<SVGPathElement>(null)
@@ -50,6 +50,7 @@ export function WebShooterOverlay() {
   const stickTrailArmRef = useRef<SVGPathElement>(null)
   const stickFrontLegRef = useRef<SVGPathElement>(null)
   const stickBackLegRef = useRef<SVGPathElement>(null)
+  const stickHandDotRef = useRef<SVGCircleElement>(null)
 
   useEffect(() => {
     const unsubscribe = webShooterController.subscribe(setSnapshot)
@@ -76,7 +77,7 @@ export function WebShooterOverlay() {
         const ring = document.createElementNS(SVG_NS, 'circle')
         ring.setAttribute('fill', 'none')
         ring.setAttribute('stroke', '#DCE8FF')
-        ring.setAttribute('stroke-width', '0.9')
+        ring.setAttribute('stroke-width', '0.75')
         ring.style.opacity = '0'
 
         const dot = document.createElementNS(SVG_NS, 'circle')
@@ -92,7 +93,7 @@ export function WebShooterOverlay() {
     const handleFrame = (frame: WebShooterFrameState) => {
       const { body, anchors, targetAnchor, activeAnchorKey, pointer, timeSec } = frame
 
-      // 1. Subtle safe perimeter anchor markers + locked reticle highlight
+      // 1. Subtle architectural anchor markers + locked reticle
       for (let i = 0; i < anchorNodes.length; i += 1) {
         const node = anchorNodes[i]
         const anchor = anchors[i]
@@ -109,29 +110,43 @@ export function WebShooterOverlay() {
         node.ring.setAttribute('cy', anchor.y.toFixed(1))
         node.ring.setAttribute(
           'r',
-          isActiveAnchor ? '9' : isTarget ? '11' : '4.8',
+          isActiveAnchor ? '7.5' : isTarget ? '9.5' : '4.2',
         )
         node.ring.setAttribute(
           'stroke',
           isActiveAnchor || isTarget ? '#F5F6F7' : '#DCE8FF',
         )
         node.ring.style.opacity = isActiveAnchor
-          ? '0.88'
+          ? '0.78'
           : isTarget
-            ? '0.68'
-            : '0.24'
+            ? '0.58'
+            : '0.2'
 
         node.dot.setAttribute('cx', anchor.x.toFixed(1))
         node.dot.setAttribute('cy', anchor.y.toFixed(1))
-        node.dot.setAttribute('r', isActiveAnchor || isTarget ? '2.2' : '1.4')
+        node.dot.setAttribute('r', isActiveAnchor || isTarget ? '1.8' : '1.1')
         node.dot.style.opacity = isActiveAnchor
-          ? '0.95'
+          ? '0.92'
           : isTarget
-            ? '0.85'
-            : '0.38'
+            ? '0.76'
+            : '0.32'
       }
 
-      // 2. Articulated stickman pose driven by physics velocity & web attachment
+      // Fine crosshair ticks on the actively latched anchor only
+      if (activeLockCrossRef.current) {
+        if (body.attached) {
+          activeLockCrossRef.current.setAttribute(
+            'transform',
+            `translate(${body.anchorX.toFixed(1)} ${body.anchorY.toFixed(1)})`,
+          )
+          activeLockCrossRef.current.style.opacity =
+            body.shootProgress >= 1 ? '0.55' : '0'
+        } else {
+          activeLockCrossRef.current.style.opacity = '0'
+        }
+      }
+
+      // 2. Refined minimal stickman silhouette with front/back limb depth
       let handX = body.x
       let handY = body.y
       const stickGroup = stickGroupRef.current
@@ -152,11 +167,16 @@ export function WebShooterOverlay() {
         stickTrailArmRef.current?.setAttribute('d', pose.trailArmD)
         stickFrontLegRef.current?.setAttribute('d', pose.frontLegD)
         stickBackLegRef.current?.setAttribute('d', pose.backLegD)
+        if (stickHandDotRef.current) {
+          stickHandDotRef.current.setAttribute('cx', pose.handX.toFixed(1))
+          stickHandDotRef.current.setAttribute('cy', pose.handY.toFixed(1))
+          stickHandDotRef.current.style.opacity = body.attached ? '0.92' : '0'
+        }
       } else if (stickGroup) {
         stickGroup.style.opacity = '0'
       }
 
-      // 3. Whisper-subtle aiming line before latching
+      // 3. Whisper-subtle dashed aim guide before latching
       if (aimLineRef.current) {
         if (!body.attached && targetAnchor && pointer.tracked && !reducedMotion) {
           const startX = body.visible ? handX : pointer.x
@@ -165,13 +185,13 @@ export function WebShooterOverlay() {
           aimLineRef.current.setAttribute('y1', startY.toFixed(1))
           aimLineRef.current.setAttribute('x2', targetAnchor.x.toFixed(1))
           aimLineRef.current.setAttribute('y2', targetAnchor.y.toFixed(1))
-          aimLineRef.current.style.opacity = '0.2'
+          aimLineRef.current.style.opacity = '0.16'
         } else {
           aimLineRef.current.style.opacity = '0'
         }
       }
 
-      // 4. Tension-curved dual-filament web strand originating from stickman's hand
+      // 4. Thin silver-white dual-filament strand with subtle depth & tension
       const glow = glowPathRef.current
       const main = mainPathRef.current
       const core = corePathRef.current
@@ -197,7 +217,7 @@ export function WebShooterOverlay() {
         const dx = tipX - handX
         const dy = tipY - handY
         const len = Math.hypot(dx, dy) || 1
-        const offset = (1 - body.tension * 0.55) * 2.6
+        const offset = (1 - body.tension * 0.65) * 2.1
         const nx = (-dy / len) * offset
         const ny = (dx / len) * offset
         const silkD = `M ${handX.toFixed(1)} ${handY.toFixed(1)} Q ${(controlX + nx).toFixed(1)} ${(controlY + ny).toFixed(1)} ${tipX.toFixed(1)} ${tipY.toFixed(1)}`
@@ -207,29 +227,54 @@ export function WebShooterOverlay() {
         core.setAttribute('d', mainD)
         silk.setAttribute('d', silkD)
 
-        const strandOpacity = 0.78 + body.tension * 0.2
-        glow.style.opacity = (0.14 + body.tension * 0.08).toFixed(3)
-        main.style.opacity = strandOpacity.toFixed(3)
-        main.setAttribute('stroke-width', (1.15 + body.tension * 0.45).toFixed(2))
-        core.style.opacity = (0.75 + body.tension * 0.25).toFixed(3)
-        silk.style.opacity = '0.38'
+        glow.style.opacity = (0.08 + body.tension * 0.06).toFixed(3)
+        main.style.opacity = (0.72 + body.tension * 0.22).toFixed(3)
+        main.setAttribute('stroke-width', (0.95 + body.tension * 0.25).toFixed(2))
+        core.style.opacity = (0.68 + body.tension * 0.28).toFixed(3)
+        silk.style.opacity = (0.28 * (1 - body.tension * 0.25)).toFixed(3)
 
         if (body.shootProgress >= 1) {
           dot.setAttribute('cx', body.anchorX.toFixed(1))
           dot.setAttribute('cy', body.anchorY.toFixed(1))
-          dot.style.opacity = '0.95'
+          dot.style.opacity = '0.9'
 
-          const impactElapsed = Math.max(0, body.attachedAgeMs - 115)
-          const ir = Math.min(1, impactElapsed / 280)
+          const impactElapsed = Math.max(0, body.attachedAgeMs - 110)
+          const ir = Math.min(1, impactElapsed / 260)
           const eased = 1 - Math.pow(1 - ir, 3)
           impact.setAttribute('cx', body.anchorX.toFixed(1))
           impact.setAttribute('cy', body.anchorY.toFixed(1))
-          impact.setAttribute('r', (3 + eased * 14).toFixed(2))
-          impact.style.opacity = (0.58 * (1 - eased)).toFixed(3)
+          impact.setAttribute('r', (2 + eased * 11).toFixed(2))
+          impact.style.opacity = (0.44 * (1 - eased)).toFixed(3)
         } else {
           dot.style.opacity = '0'
           impact.style.opacity = '0'
         }
+      } else if (body.releasingStrand && glow && main && core && silk && impact && dot) {
+        const rel = body.releasingStrand
+        const r = Math.min(1, rel.elapsedMs / rel.durationMs)
+        const eased = 1 - Math.pow(1 - r, 3)
+
+        const tailX = rel.fromX + (rel.toX - rel.fromX) * (eased * 0.52)
+        const tailY = rel.fromY + (rel.toY - rel.fromY) * (eased * 0.52)
+        const { controlX, controlY } = computeTensionCurve(
+          tailX,
+          tailY,
+          rel.toX,
+          rel.toY,
+          0.08 * (1 - eased),
+        )
+        const d = `M ${tailX.toFixed(1)} ${tailY.toFixed(1)} Q ${controlX.toFixed(1)} ${controlY.toFixed(1)} ${rel.toX.toFixed(1)} ${rel.toY.toFixed(1)}`
+        const alpha = 1 - eased
+
+        glow.setAttribute('d', d)
+        main.setAttribute('d', d)
+        core.setAttribute('d', d)
+        glow.style.opacity = (0.08 * alpha).toFixed(3)
+        main.style.opacity = (0.64 * alpha).toFixed(3)
+        core.style.opacity = (0.48 * alpha).toFixed(3)
+        silk.style.opacity = '0'
+        dot.style.opacity = (0.55 * alpha).toFixed(3)
+        impact.style.opacity = '0'
       } else {
         if (glow) glow.style.opacity = '0'
         if (main) main.style.opacity = '0'
@@ -239,7 +284,7 @@ export function WebShooterOverlay() {
         if (impact) impact.style.opacity = '0'
       }
 
-      // 5. Short subtle arc trail behind the swinging stickman
+      // 5. Restrained kinetic motion trail behind swinging stickman
       if (trailPathRef.current) {
         if (body.visible && body.trail.length > 1) {
           let d = `M ${body.trail[0].x.toFixed(1)} ${body.trail[0].y.toFixed(1)}`
@@ -248,7 +293,7 @@ export function WebShooterOverlay() {
           }
           trailPathRef.current.setAttribute('d', d)
           const speed = Math.hypot(body.vx, body.vy)
-          const trailAlpha = Math.min(0.36, (speed / 780) * 0.34)
+          const trailAlpha = Math.min(0.28, (speed / 820) * 0.28)
           trailPathRef.current.style.opacity = trailAlpha.toFixed(3)
         } else {
           trailPathRef.current.style.opacity = '0'
@@ -270,12 +315,17 @@ export function WebShooterOverlay() {
 
       {snapshot.active && (
         <>
-          {/* Isolated full-viewport gameplay layer: locks clicks/selection, allows smooth wheel scroll */}
+          {/* Whisper-subtle atmospheric dim + 1px perimeter border isolating Game Mode visually */}
           <div
             aria-hidden="true"
             data-web-shooter-layer="armed"
-            className="pointer-events-auto fixed inset-0 z-[45] cursor-crosshair select-none overflow-hidden"
+            className="pointer-events-auto fixed inset-0 z-[45] cursor-crosshair select-none overflow-hidden bg-void/14"
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-2.5 border border-starlight/[0.08]"
+            />
+
             <svg
               data-web-shooter-svg
               className="h-full w-full"
@@ -284,22 +334,35 @@ export function WebShooterOverlay() {
               <defs>
                 <filter
                   id="web-shooter-glow"
-                  x="-30%"
-                  y="-30%"
-                  width="160%"
-                  height="160%"
+                  x="-25%"
+                  y="-25%"
+                  width="150%"
+                  height="150%"
                 >
-                  <feGaussianBlur stdDeviation="1.3" />
+                  <feGaussianBlur stdDeviation="1.0" />
                 </filter>
               </defs>
 
               <g ref={anchorLayerRef} data-web-shooter-anchors />
 
+              {/* Fine architectural crosshair ticks on latched anchor */}
+              <g
+                ref={activeLockCrossRef}
+                stroke="#F5F6F7"
+                strokeWidth="0.7"
+                opacity="0"
+              >
+                <line x1="-13" y1="0" x2="-9.5" y2="0" />
+                <line x1="9.5" y1="0" x2="13" y2="0" />
+                <line x1="0" y1="-13" x2="0" y2="-9.5" />
+                <line x1="0" y1="9.5" x2="0" y2="13" />
+              </g>
+
               <line
                 ref={aimLineRef}
                 stroke="#DCE8FF"
-                strokeWidth="0.75"
-                strokeDasharray="3 5"
+                strokeWidth="0.65"
+                strokeDasharray="2.5 5"
                 opacity="0"
               />
 
@@ -307,7 +370,7 @@ export function WebShooterOverlay() {
                 ref={trailPathRef}
                 fill="none"
                 stroke="#DCE8FF"
-                strokeWidth="1.0"
+                strokeWidth="0.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 opacity="0"
@@ -318,7 +381,7 @@ export function WebShooterOverlay() {
                   ref={glowPathRef}
                   fill="none"
                   stroke="#DCE8FF"
-                  strokeWidth="3.0"
+                  strokeWidth="2.2"
                   strokeLinecap="round"
                   opacity="0"
                   filter="url(#web-shooter-glow)"
@@ -327,7 +390,7 @@ export function WebShooterOverlay() {
                   ref={silkPathRef}
                   fill="none"
                   stroke="#DCE8FF"
-                  strokeWidth="0.45"
+                  strokeWidth="0.3"
                   strokeLinecap="round"
                   opacity="0"
                 />
@@ -335,7 +398,7 @@ export function WebShooterOverlay() {
                   ref={mainPathRef}
                   fill="none"
                   stroke="#DCE8FF"
-                  strokeWidth="1.25"
+                  strokeWidth="0.95"
                   strokeLinecap="round"
                   opacity="0"
                 />
@@ -343,7 +406,7 @@ export function WebShooterOverlay() {
                   ref={corePathRef}
                   fill="none"
                   stroke="#F5F6F7"
-                  strokeWidth="0.55"
+                  strokeWidth="0.42"
                   strokeLinecap="round"
                   opacity="0"
                 />
@@ -351,14 +414,14 @@ export function WebShooterOverlay() {
                   ref={impactRingRef}
                   fill="none"
                   stroke="#DCE8FF"
-                  strokeWidth="0.9"
-                  r="3"
+                  strokeWidth="0.7"
+                  r="2"
                   opacity="0"
                 />
-                <circle ref={anchorDotRef} fill="#F5F6F7" r="2.2" opacity="0" />
+                <circle ref={anchorDotRef} fill="#F5F6F7" r="1.8" opacity="0" />
               </g>
 
-              {/* Minimal articulated stickman silhouette */}
+              {/* Minimal refined editorial stickman silhouette */}
               <g
                 ref={stickGroupRef}
                 data-web-shooter-stickman
@@ -369,59 +432,68 @@ export function WebShooterOverlay() {
               >
                 <path
                   ref={stickBackLegRef}
-                  stroke="#DCE8FF"
-                  strokeWidth="1.65"
-                  opacity="0.82"
+                  stroke="#B7D0F8"
+                  strokeWidth="1.05"
+                  opacity="0.62"
                 />
                 <path
                   ref={stickTrailArmRef}
-                  stroke="#DCE8FF"
-                  strokeWidth="1.5"
-                  opacity="0.82"
+                  stroke="#B7D0F8"
+                  strokeWidth="1.0"
+                  opacity="0.62"
                 />
                 <line
                   ref={stickSpineRef}
                   stroke="#F5F6F7"
-                  strokeWidth="2.0"
+                  strokeWidth="1.45"
                 />
                 <path
                   ref={stickFrontLegRef}
                   stroke="#F5F6F7"
-                  strokeWidth="1.8"
+                  strokeWidth="1.2"
                 />
                 <path
                   ref={stickLeadArmRef}
                   stroke="#F5F6F7"
-                  strokeWidth="1.75"
+                  strokeWidth="1.2"
+                />
+                <circle
+                  ref={stickHandDotRef}
+                  r="1.2"
+                  fill="#F5F6F7"
+                  opacity="0"
                 />
                 <circle
                   ref={stickHeadRef}
-                  r="4.1"
-                  fill="#0A1120"
+                  r="3.2"
+                  fill="#04060B"
                   stroke="#F5F6F7"
-                  strokeWidth="1.65"
+                  strokeWidth="1.25"
                 />
               </g>
             </svg>
           </div>
 
-          {/* Minimal non-intrusive Exit Game control */}
+          {/* Unobtrusive active state & Escape pill */}
           <button
             type="button"
             data-game-exit
             onClick={() => webShooterController.deactivate()}
-            className="surface-glass pointer-events-auto fixed right-[var(--gutter-inline)] top-4 z-50 inline-flex min-h-[34px] items-center gap-2 rounded-sm border-starlight/30 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-frost-white transition-colors hover:border-frost-white"
+            className="surface-glass pointer-events-auto fixed right-[var(--gutter-inline)] top-4 z-50 inline-flex min-h-[32px] items-center gap-2 rounded-sm border-starlight/25 bg-void/70 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-frost-grey transition-colors hover:border-frost-white hover:text-frost-white"
           >
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 rounded-full bg-frost-white"
             />
-            Exit Game · Esc
+            <span>Game Mode</span>
+            <span aria-hidden="true" className="text-silver-grey/50">
+              ·
+            </span>
+            <span className="text-silver-grey">Esc</span>
           </button>
         </>
       )}
 
-      {/* Minimal HUD activation / deactivation status pill */}
       <div
         role="status"
         aria-live="polite"
@@ -431,7 +503,7 @@ export function WebShooterOverlay() {
         } ${snapshot.hudVisible ? 'opacity-100' : 'opacity-0'}`}
       >
         {snapshot.hudMessage && (
-          <div className="surface-glass flex items-center gap-2.5 rounded-sm border-starlight/25 px-4 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+          <div className="surface-glass flex items-center gap-2.5 rounded-sm border-starlight/22 px-4 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 rounded-full ${

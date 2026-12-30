@@ -4,38 +4,6 @@ export interface AnchorPoint {
   y: number
 }
 
-const INTERACTIVE_SELECTOR = [
-  'header',
-  'nav',
-  'form',
-  'a',
-  'button',
-  'input',
-  'textarea',
-  'select',
-  'label',
-  'summary',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="tab"]',
-  '[contenteditable=""]',
-  '[contenteditable="true"]',
-  '[data-project-card]',
-  '[data-stack-card]',
-  '[data-dash-card]',
-  '[data-dash-repo]',
-  '[data-portrait-frame]',
-].join(',')
-
-/**
- * Returns true if pointer interaction occurred inside an interactive control,
- * navigation bar, form, or card so normal UI always stays unobstructed.
- */
-export function isInteractiveTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false
-  return target.closest(INTERACTIVE_SELECTOR) !== null
-}
-
 /**
  * Returns safe, non-interactive decorative anchor points around the viewport
  * frame (strictly below the fixed navbar) plus visible portrait corner ticks.
@@ -44,6 +12,10 @@ export function collectCandidateAnchors(
   viewportW: number,
   viewportH: number,
 ): AnchorPoint[] {
+  if (!Number.isFinite(viewportW) || !Number.isFinite(viewportH) || viewportW < 120 || viewportH < 120) {
+    return []
+  }
+
   const safeTop = Math.min(78, Math.round(viewportH * 0.11))
   const edgeInset = 24
 
@@ -64,7 +36,13 @@ export function collectCandidateAnchors(
   )
   if (portraitCorners) {
     const rect = portraitCorners.getBoundingClientRect()
-    if (rect.bottom > safeTop + 20 && rect.top < viewportH - 40) {
+    if (
+      Number.isFinite(rect.left) &&
+      Number.isFinite(rect.right) &&
+      Number.isFinite(rect.top) &&
+      rect.bottom > safeTop + 20 &&
+      rect.top < viewportH - 40
+    ) {
       candidates.push(
         { key: 'portrait-tl', x: rect.left, y: rect.top },
         { key: 'portrait-tr', x: rect.right, y: rect.top },
@@ -86,15 +64,15 @@ export function findNearestAnchor(
 ): AnchorPoint | null {
   if (candidates.length === 0) return null
 
-  let best: AnchorPoint = candidates[0]
+  let best: AnchorPoint | null = null
   let bestScore = Infinity
 
   for (const candidate of candidates) {
+    if (!Number.isFinite(candidate.x) || !Number.isFinite(candidate.y)) continue
     const dx = candidate.x - cursorX
     const dy = candidate.y - cursorY
     const dist = Math.hypot(dx, dy)
 
-    // Prioritize nearby anchors with gentle preference for upward swing points.
     const upwardBonus = dy <= 30 ? -45 : 70
     const score = dist + upwardBonus
     if (score < bestScore) {
