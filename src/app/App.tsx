@@ -4,6 +4,7 @@ import { ExperienceCanvas } from '@/canvas/ExperienceCanvas'
 import { experienceState } from '@/canvas/state/experienceState'
 import { Navigation } from '@/components/layout/Navigation'
 import { SkipLink } from '@/components/ui/SkipLink'
+import { WebShooterOverlay } from '@/features/webShooter/WebShooterOverlay'
 import { ScrollTrigger } from '@/lib/gsap'
 import { AboutSection } from '@/sections/AboutSection'
 import { ContactSection } from '@/sections/ContactSection'
@@ -38,6 +39,7 @@ export function App() {
     <SmoothScrollProvider>
       <SkipLink />
       <ExperienceCanvas />
+      <WebShooterOverlay />
       <Navigation />
       <main id="main-content" className="relative z-20 overflow-x-clip">
         <HomeSection />

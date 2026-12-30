@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSmoothScroll } from '@/app/providers/smoothScrollContext'
 import { NAV_ITEMS, type NavItem } from '@/data/projects'
+import { webShooterController } from '@/features/webShooter/controller'
 
 export function Navigation() {
   const { scrollTo } = useSmoothScroll()
@@ -72,16 +73,49 @@ export function Navigation() {
       className="fixed inset-x-0 top-0 z-40 border-b border-starlight/10 bg-void/65 backdrop-blur-md"
     >
       <div className="mx-auto flex h-16 max-w-[var(--content-max-width)] items-center justify-between gap-4 px-[var(--gutter-inline)]">
-        <a
-          href="#home"
-          onClick={(event) => {
-            event.preventDefault()
-            handleNavigate('home')
-          }}
-          className="flex min-h-[44px] items-center font-display text-xs font-medium uppercase tracking-[0.2em] text-frost-white transition-opacity duration-200 hover:opacity-80 sm:text-[13px] sm:tracking-[0.22em]"
-        >
-          Sanchit Marwah
-        </a>
+        <div className="flex items-center gap-3.5">
+          <a
+            href="#home"
+            onClick={(event) => {
+              event.preventDefault()
+              handleNavigate('home')
+            }}
+            className="flex min-h-[44px] items-center font-display text-xs font-medium uppercase tracking-[0.2em] text-frost-white transition-opacity duration-200 hover:opacity-80 sm:text-[13px] sm:tracking-[0.22em]"
+          >
+            Sanchit Marwah
+          </a>
+
+          <span
+            aria-hidden="true"
+            className="hidden h-3.5 w-px bg-starlight/18 md:inline-block"
+          />
+
+          <button
+            type="button"
+            title="Play AETHRIX"
+            aria-label="Play AETHRIX — Open Game Mode introduction"
+            onClick={() => webShooterController.openIntro()}
+            className="hidden h-8 w-8 items-center justify-center rounded-sm border border-transparent text-silver-grey transition-all duration-200 hover:border-starlight/25 hover:bg-starlight/8 hover:text-frost-white md:inline-flex"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="6" width="20" height="12" rx="3" />
+              <path d="M6 12h4" />
+              <path d="M8 10v4" />
+              <circle cx="15.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
+              <circle cx="17.8" cy="13" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+        </div>
 
         <nav aria-label="Primary navigation" className="hidden md:block">
           <ul className="flex items-center gap-7 lg:gap-8">
