@@ -294,8 +294,11 @@ export function ContactSection() {
 
                 <li>
                   <a
-                    href="/resume.pdf"
-                    download="Sanchit_Marwah_Resume.pdf"
+                    href="/resume/Sanchit_Marwah_Resume.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    type="application/pdf"
+                    aria-label="Open Sanchit Marwah's Resume PDF in a new tab"
                     className="group flex items-center justify-between py-4 transition-colors duration-200 hover:text-frost-white"
                   >
                     <div>
