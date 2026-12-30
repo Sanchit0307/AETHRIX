@@ -1,0 +1,36 @@
+@theme {
+  /* Core Cosmic & Editorial Monochrome Palette */
+  --color-void: #04060b;
+  --color-midnight: #0a1120;
+  --color-obsidian: #090a0c;
+  --color-graphite: #141923;
+  --color-gunmetal: #262e3d;
+  --color-silver-grey: #8e9ab0;
+  --color-starlight: #dce8ff;
+  --color-frost-grey: #d9dde2;
+  --color-frost-white: #f5f6f7;
+
+  /* Typography */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Motion */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-subtle: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root {
+  color-scheme: dark;
+
+  --surface-canvas: #04060b;
+  --surface-elevated: rgba(14, 21, 36, 0.6);
+  --surface-glass: rgba(10, 17, 32, 0.58);
+  --surface-scrim: rgba(4, 6, 11, 0.72);
+
+  --border-glass: rgba(220, 232, 255, 0.12);
+  --border-hairline: rgba(142, 154, 176, 0.22);
+
+  --content-max-width: 82rem;
+  --gutter-inline: clamp(1.25rem, 5vw, 4.25rem);
+}
