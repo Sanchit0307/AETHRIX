@@ -4,16 +4,51 @@ export interface AnchorPoint {
   y: number
 }
 
+export interface AnchorCollectOptions {
+  rightInset?: number
+  isPortrait?: boolean
+}
+
 /**
  * Returns safe, non-interactive decorative anchor points around the viewport
  * frame (strictly below the fixed navbar) plus visible portrait corner ticks.
+ * When `isPortrait` is set, anchors are framed inside the mobile gameplay region
+ * away from the right-side scroll rail.
  */
 export function collectCandidateAnchors(
   viewportW: number,
   viewportH: number,
+  options?: AnchorCollectOptions,
 ): AnchorPoint[] {
-  if (!Number.isFinite(viewportW) || !Number.isFinite(viewportH) || viewportW < 120 || viewportH < 120) {
+  if (
+    !Number.isFinite(viewportW) ||
+    !Number.isFinite(viewportH) ||
+    viewportW < 120 ||
+    viewportH < 120
+  ) {
     return []
+  }
+
+  const rightInset = Math.max(0, options?.rightInset ?? 0)
+  const isPortrait = options?.isPortrait ?? false
+
+  if (isPortrait) {
+    const safeTop = Math.min(82, Math.max(74, Math.round(viewportH * 0.1)))
+    const leftX = 20
+    const rightX = Math.max(leftX + 80, viewportW - rightInset - 18)
+    const midX = (leftX + rightX) * 0.5
+    const upperY = Math.max(safeTop + 72, Math.round(viewportH * 0.28))
+    const midY = Math.max(upperY + 90, Math.round(viewportH * 0.5))
+
+    return [
+      { key: 'm-top-left', x: leftX, y: safeTop },
+      { key: 'm-top-center', x: midX, y: safeTop },
+      { key: 'm-top-right', x: rightX, y: safeTop },
+      { key: 'm-left-upper', x: leftX, y: upperY },
+      { key: 'm-right-upper', x: rightX, y: upperY },
+      { key: 'm-left-mid', x: leftX, y: midY },
+      { key: 'm-right-mid', x: rightX, y: midY },
+    ]
   }
 
   const safeTop = Math.min(78, Math.round(viewportH * 0.11))
@@ -31,9 +66,10 @@ export function collectCandidateAnchors(
     { key: 'right-mid', x: viewportW - edgeInset, y: viewportH * 0.54 },
   ]
 
-  const portraitCorners = document.querySelector<HTMLElement>(
-    '[data-portrait-corners]',
-  )
+  const portraitCorners =
+    typeof document !== 'undefined'
+      ? document.querySelector<HTMLElement>('[data-portrait-corners]')
+      : null
   if (portraitCorners) {
     const rect = portraitCorners.getBoundingClientRect()
     if (

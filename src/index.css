@@ -101,13 +101,23 @@
   }
 }
 
-/* Isolated Game Mode: prevent selection/drag while preserving smooth scrolling. */
+/* Isolated Game Mode: prevent selection/drag while preserving smooth scrolling.
+ * NOTE: touch-action: none is NEVER applied to html/body so mobile scrolling stays native.
+ */
 html[data-game-mode='active'],
 html[data-game-mode='active'] body {
   user-select: none;
   -webkit-user-select: none;
 }
 
-html[data-game-mode='active'] img {
+html[data-game-mode='active'] img,
+html[data-game-mode='mobile'] img {
   -webkit-user-drag: none;
+}
+
+[data-web-shooter-play-zone] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }

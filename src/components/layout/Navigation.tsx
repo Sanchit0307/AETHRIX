@@ -94,8 +94,11 @@ export function Navigation() {
             type="button"
             title="Play AETHRIX"
             aria-label="Play AETHRIX — Open Game Mode introduction"
-            onClick={() => webShooterController.openIntro()}
-            className="hidden h-8 w-8 items-center justify-center rounded-sm border border-transparent text-silver-grey transition-all duration-200 hover:border-starlight/25 hover:bg-starlight/8 hover:text-frost-white md:inline-flex"
+            onClick={() => {
+              setMobileOpen(false)
+              webShooterController.openIntro()
+            }}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-transparent text-silver-grey transition-all duration-200 hover:border-starlight/25 hover:bg-starlight/8 hover:text-frost-white md:h-8 md:w-8"
           >
             <svg
               width="15"

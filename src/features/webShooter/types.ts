@@ -1,4 +1,5 @@
 import type { AnchorPoint } from '@/features/webShooter/anchors'
+import type { WebShooterInputMode } from '@/features/webShooter/inputMode'
 import type { SwingPhysicsBody } from '@/features/webShooter/physics'
 
 export type WebShooterStatus = 'inactive' | 'armed'
@@ -13,6 +14,7 @@ export type WebShooterHudMessage =
   | 'WEB SHOOTER ARMED'
   | 'WEB SHOOTER DISENGAGED'
   | 'DESKTOP POINTER REQUIRED'
+  | 'INPUT NOT SUPPORTED'
   | 'REDUCED MOTION ENABLED'
   | null
 
@@ -26,6 +28,7 @@ export interface WebShooterPointer {
 export interface WebShooterSnapshot {
   active: boolean
   introOpen: boolean
+  inputMode: WebShooterInputMode
   status: WebShooterStatus
   interactionState: WebShooterInteractionState
   hudMessage: WebShooterHudMessage
@@ -39,6 +42,7 @@ export interface WebShooterFrameState {
   targetAnchor: AnchorPoint | null
   activeAnchorKey: string | null
   pointer: Readonly<WebShooterPointer>
+  inputMode: WebShooterInputMode
   timeSec: number
 }
 
@@ -47,6 +51,7 @@ export interface WebShooterController {
   getPointer: () => Readonly<WebShooterPointer>
   getBody: () => Readonly<SwingPhysicsBody>
   setFrameListener: (listener: ((frame: WebShooterFrameState) => void) | null) => void
+  setMobilePlayZone: (element: HTMLElement | null) => void
   openIntro: () => void
   closeIntro: () => void
   activate: () => void

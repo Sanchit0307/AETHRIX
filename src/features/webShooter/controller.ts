@@ -4,8 +4,17 @@ import {
   findNearestAnchor,
 } from '@/features/webShooter/anchors'
 import {
+  createMobileTouchHandler,
+  detectInputCapabilities,
+  getMobileScrollRailWidth,
+  resolveWebShooterInputMode,
+  type WebShooterInputMode,
+} from '@/features/webShooter/inputMode'
+import {
   attachBodyToAnchor,
   createSwingBody,
+  MOBILE_PORTRAIT_PHYSICS,
+  PHYSICS,
   releaseBody,
   stepSwingPhysics,
 } from '@/features/webShooter/physics'
@@ -20,6 +29,15 @@ import type {
 } from '@/features/webShooter/types'
 
 const HUD_DISPLAY_DURATION_MS = 2300
+
+export function getStickmanScale(
+  viewportW: number,
+  inputMode: WebShooterInputMode,
+): number {
+  if (inputMode !== 'mobile') return 1
+  if (viewportW <= 430) return 0.9
+  return 0.95
+}
 
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -41,8 +59,7 @@ export function isWebShooterToggleShortcut(event: KeyboardEvent): boolean {
 }
 
 export function isTouchPrimaryDevice(): boolean {
-  if (typeof window === 'undefined') return false
-  return window.matchMedia('(pointer: coarse)').matches
+  return detectInputCapabilities().primaryCoarse
 }
 
 function prefersReducedMotion(): boolean {
@@ -50,14 +67,20 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function setWebsiteIsolation(locked: boolean): void {
+function setWebsiteIsolation(
+  locked: boolean,
+  inputMode: WebShooterInputMode = 'desktop',
+): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   const mainEl = document.getElementById('main-content')
   const headerEl = document.querySelector<HTMLElement>('[data-hero-nav]')
 
   if (locked) {
-    root.setAttribute('data-game-mode', 'active')
+    root.setAttribute(
+      'data-game-mode',
+      inputMode === 'mobile' ? 'mobile' : 'active',
+    )
     mainEl?.setAttribute('inert', '')
     headerEl?.setAttribute('inert', '')
     const activeEl = document.activeElement
@@ -73,17 +96,19 @@ function setWebsiteIsolation(locked: boolean): void {
 
 /**
  * Single isolated Web Shooter Game Mode controller.
- * Shared across the Alt+Shift+W shortcut, navbar gamepad trigger, intro panel,
- * and imperative SVG overlay — zero duplicate controllers or listeners.
+ * Shared across desktop (mouse + keyboard) and mobile (hybrid touch + scroll rail)
+ * using the same physics engine, anchor system, stickman renderer, and rAF loop.
  */
 function createWebShooterController(): WebShooterController {
   let active = false
   let introOpen = false
+  let inputMode: WebShooterInputMode = 'desktop'
   let interactionState: WebShooterInteractionState = 'idle'
   let hudMessage: WebShooterHudMessage = null
   let hudVisible = false
   let hudTimerId: number | null = null
-  let listenersAttached = false
+  let desktopListenersAttached = false
+  let sharedListenersAttached = false
   let mountCount = 0
   let rafId = 0
   let lastFrameTime = 0
@@ -92,14 +117,27 @@ function createWebShooterController(): WebShooterController {
   let cachedAnchors: AnchorPoint[] = []
   let targetAnchor: AnchorPoint | null = null
   let frameListener: ((frame: WebShooterFrameState) => void) | null = null
+  let mobilePlayZoneEl: HTMLElement | null = null
 
   const pointer: WebShooterPointer = { x: 0, y: 0, tracked: false }
   const body = createSwingBody()
   const listeners = new Set<(snapshot: WebShooterSnapshot) => void>()
 
+  const getActivePhysicsConfig = () =>
+    inputMode === 'mobile' ? MOBILE_PORTRAIT_PHYSICS : PHYSICS
+
+  const getViewportMetrics = () => {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    const railW = inputMode === 'mobile' ? getMobileScrollRailWidth(w) : 0
+    const playW = Math.max(120, w - railW)
+    return { w, h, railW, playW }
+  }
+
   const getSnapshot = (): WebShooterSnapshot => ({
     active,
     introOpen,
+    inputMode,
     status: active ? 'armed' : 'inactive',
     interactionState,
     hudMessage,
@@ -138,7 +176,11 @@ function createWebShooterController(): WebShooterController {
   }
 
   const refreshAnchors = () => {
-    cachedAnchors = collectCandidateAnchors(window.innerWidth, window.innerHeight)
+    const { w, h, railW } = getViewportMetrics()
+    cachedAnchors =
+      inputMode === 'mobile'
+        ? collectCandidateAnchors(w, h, { isPortrait: true, rightInset: railW })
+        : collectCandidateAnchors(w, h)
     targetAnchor = pointer.tracked
       ? findNearestAnchor(pointer.x, pointer.y, cachedAnchors)
       : null
@@ -151,6 +193,7 @@ function createWebShooterController(): WebShooterController {
       targetAnchor,
       activeAnchorKey,
       pointer,
+      inputMode,
       timeSec,
     })
   }
@@ -170,13 +213,19 @@ function createWebShooterController(): WebShooterController {
     lastFrameTime = now
 
     if (!prefersReducedMotion()) {
+      const { w, h, railW } = getViewportMetrics()
+      const cfg = getActivePhysicsConfig()
+      const rightOverride =
+        inputMode === 'mobile' ? w - railW - 14 : undefined
       stepSwingPhysics(
         body,
         dt,
         pointer.tracked ? pointer.x : body.x,
         pointer.tracked ? pointer.y : body.y,
-        window.innerWidth,
-        window.innerHeight,
+        w,
+        h,
+        cfg,
+        rightOverride,
       )
     }
 
@@ -190,6 +239,75 @@ function createWebShooterController(): WebShooterController {
     rafId = requestAnimationFrame(loop)
   }
 
+  const startAttachmentAt = (pointerId: number, x: number, y: number) => {
+    if (!active || prefersReducedMotion() || body.attached) return
+
+    pointer.x = x
+    pointer.y = y
+    pointer.tracked = true
+
+    refreshAnchors()
+    const chosen = findNearestAnchor(pointer.x, pointer.y, cachedAnchors)
+    if (!chosen) return
+
+    activePointerId = pointerId
+    activeAnchorKey = chosen.key
+    targetAnchor = chosen
+
+    const { playW, h } = getViewportMetrics()
+    const cfg = getActivePhysicsConfig()
+    const preserveMomentum = body.visible && Math.hypot(body.vx, body.vy) > 25
+    attachBodyToAnchor(
+      body,
+      pointer.x,
+      pointer.y,
+      chosen.x,
+      chosen.y,
+      playW,
+      h,
+      preserveMomentum,
+      cfg,
+    )
+
+    setState('swinging')
+    pushFrame(performance.now() / 1000)
+  }
+
+  const releaseActiveWeb = (pointerId?: number) => {
+    if (pointerId !== undefined && activePointerId !== pointerId) return
+    if (!body.attached) return
+
+    const scale = getStickmanScale(window.innerWidth, inputMode)
+    const pose = computeStickmanPose(body, performance.now() / 1000, scale)
+    releaseBody(body, pose.handX, pose.handY, getActivePhysicsConfig())
+    activePointerId = null
+    activeAnchorKey = null
+    setState('airborne')
+  }
+
+  const mobileTouchHandler = createMobileTouchHandler({
+    onAttachStart: (pointerId, x, y) => {
+      startAttachmentAt(pointerId, x, y)
+    },
+    onDragMove: (pointerId, x, y) => {
+      if (activePointerId !== pointerId) return
+      pointer.x = x
+      pointer.y = y
+      pointer.tracked = true
+    },
+    onRelease: (pointerId) => {
+      releaseActiveWeb(pointerId)
+      pointer.tracked = false
+      targetAnchor = null
+    },
+    onCancel: () => {
+      releaseActiveWeb()
+      pointer.tracked = false
+      targetAnchor = null
+    },
+  })
+
+  // --- Desktop pointer handlers (unchanged behaviour) ---
   const handlePointerMove = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return
     pointer.x = event.clientX
@@ -222,43 +340,7 @@ function createWebShooterController(): WebShooterController {
 
     // Keep pointer exclusively for the game and block accidental text selection.
     event.preventDefault()
-    pointer.x = event.clientX
-    pointer.y = event.clientY
-    pointer.tracked = true
-
-    refreshAnchors()
-    const chosen = findNearestAnchor(pointer.x, pointer.y, cachedAnchors)
-    if (!chosen) return
-
-    activePointerId = event.pointerId
-    activeAnchorKey = chosen.key
-    targetAnchor = chosen
-
-    const preserveMomentum = body.visible && Math.hypot(body.vx, body.vy) > 25
-    attachBodyToAnchor(
-      body,
-      pointer.x,
-      pointer.y,
-      chosen.x,
-      chosen.y,
-      window.innerWidth,
-      window.innerHeight,
-      preserveMomentum,
-    )
-
-    setState('swinging')
-    pushFrame(performance.now() / 1000)
-  }
-
-  const releaseActiveWeb = (pointerId?: number) => {
-    if (pointerId !== undefined && activePointerId !== pointerId) return
-    if (!body.attached) return
-
-    const pose = computeStickmanPose(body, performance.now() / 1000)
-    releaseBody(body, pose.handX, pose.handY)
-    activePointerId = null
-    activeAnchorKey = null
-    setState('airborne')
+    startAttachmentAt(event.pointerId, event.clientX, event.clientY)
   }
 
   const handlePointerUp = (event: PointerEvent) => {
@@ -274,26 +356,56 @@ function createWebShooterController(): WebShooterController {
   }
 
   const handleSelectStart = (event: Event) => {
-    if (active) event.preventDefault()
+    if (!active) return
+    if (inputMode === 'mobile') {
+      // Only block accidental selection inside the gameplay touch region.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-web-shooter-play-zone]') !== null
+      ) {
+        event.preventDefault()
+      }
+      return
+    }
+    event.preventDefault()
+  }
+
+  const clampBodyToViewport = () => {
+    const { w, h, railW } = getViewportMetrics()
+    if (!body.visible || w < 120 || h < 120) return
+    const cfg = getActivePhysicsConfig()
+    const maxX = inputMode === 'mobile' ? w - railW - 14 : w - cfg.boundaryPadX
+    body.x = Math.max(cfg.boundaryPadX, Math.min(Math.max(cfg.boundaryPadX + 10, maxX), body.x))
+    body.y = Math.max(
+      cfg.boundaryPadTop,
+      Math.min(Math.max(cfg.boundaryPadTop + 10, h - cfg.boundaryPadBottom), body.y),
+    )
+    if (body.attached) {
+      const maxAnchorX = inputMode === 'mobile' ? w - railW - 12 : w - 12
+      body.anchorX = Math.max(12, Math.min(Math.max(24, maxAnchorX), body.anchorX))
+      body.anchorY = Math.max(60, Math.min(h - 20, body.anchorY))
+    }
   }
 
   const handleResize = () => {
     if (!active) return
-    const w = window.innerWidth
-    const h = window.innerHeight
     refreshAnchors()
-    if (body.visible && w >= 120 && h >= 120) {
-      body.x = Math.max(28, Math.min(w - 28, body.x))
-      body.y = Math.max(76, Math.min(h - 34, body.y))
-      if (body.attached) {
-        body.anchorX = Math.max(12, Math.min(w - 12, body.anchorX))
-        body.anchorY = Math.max(60, Math.min(h - 20, body.anchorY))
-      }
-    }
+    clampBodyToViewport()
+  }
+
+  const handleOrientationChange = () => {
+    if (!active) return
+    mobileTouchHandler.releaseActiveCapture()
+    releaseActiveWeb()
+    pointer.tracked = false
+    targetAnchor = null
+    refreshAnchors()
+    clampBodyToViewport()
   }
 
   const handleVisibilityChange = () => {
     if (document.hidden && active) {
+      mobileTouchHandler.releaseActiveCapture()
       releaseActiveWeb()
       pointer.tracked = false
     }
@@ -301,6 +413,7 @@ function createWebShooterController(): WebShooterController {
 
   const handleContextMenu = () => {
     if (active && body.attached) {
+      mobileTouchHandler.releaseActiveCapture()
       releaseActiveWeb()
     }
   }
@@ -314,42 +427,66 @@ function createWebShooterController(): WebShooterController {
   }
 
   const handleWindowBlur = () => {
+    mobileTouchHandler.releaseActiveCapture()
     releaseActiveWeb()
     pointer.tracked = false
   }
 
-  const attachListeners = () => {
-    if (listenersAttached) return
-    listenersAttached = true
+  const attachSharedListeners = () => {
+    if (sharedListenersAttached) return
+    sharedListenersAttached = true
+    document.addEventListener('selectstart', handleSelectStart)
+    window.addEventListener('resize', handleResize, { passive: true })
+    window.addEventListener('orientationchange', handleOrientationChange)
+    window.visualViewport?.addEventListener('resize', handleResize, {
+      passive: true,
+    })
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    window.addEventListener('blur', handleWindowBlur)
+    window.addEventListener('contextmenu', handleContextMenu)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+  }
+
+  const detachSharedListeners = () => {
+    if (!sharedListenersAttached) return
+    sharedListenersAttached = false
+    document.removeEventListener('selectstart', handleSelectStart)
+    window.removeEventListener('resize', handleResize)
+    window.removeEventListener('orientationchange', handleOrientationChange)
+    window.visualViewport?.removeEventListener('resize', handleResize)
+    window.removeEventListener('scroll', handleScroll)
+    window.removeEventListener('blur', handleWindowBlur)
+    window.removeEventListener('contextmenu', handleContextMenu)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+
+  const attachDesktopListeners = () => {
+    if (desktopListenersAttached) return
+    desktopListenersAttached = true
     window.addEventListener('pointermove', handlePointerMove, { passive: true })
     window.addEventListener('pointerdown', handlePointerDown)
     window.addEventListener('pointerup', handlePointerUp, { passive: true })
     window.addEventListener('pointercancel', handlePointerCancel, { passive: true })
     window.addEventListener('dragstart', handleDragStart)
-    document.addEventListener('selectstart', handleSelectStart)
-    window.addEventListener('resize', handleResize, { passive: true })
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    window.addEventListener('blur', handleWindowBlur)
-    window.addEventListener('contextmenu', handleContextMenu)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
     document.addEventListener('mouseleave', handlePointerLeave)
   }
 
-  const detachListeners = () => {
-    if (!listenersAttached) return
-    listenersAttached = false
+  const detachDesktopListeners = () => {
+    if (!desktopListenersAttached) return
+    desktopListenersAttached = false
     window.removeEventListener('pointermove', handlePointerMove)
     window.removeEventListener('pointerdown', handlePointerDown)
     window.removeEventListener('pointerup', handlePointerUp)
     window.removeEventListener('pointercancel', handlePointerCancel)
     window.removeEventListener('dragstart', handleDragStart)
-    document.removeEventListener('selectstart', handleSelectStart)
-    window.removeEventListener('resize', handleResize)
-    window.removeEventListener('scroll', handleScroll)
-    window.removeEventListener('blur', handleWindowBlur)
-    window.removeEventListener('contextmenu', handleContextMenu)
-    document.removeEventListener('visibilitychange', handleVisibilityChange)
     document.removeEventListener('mouseleave', handlePointerLeave)
+    pointer.tracked = false
+  }
+
+  const detachAllGameListeners = () => {
+    detachDesktopListeners()
+    detachSharedListeners()
+    mobileTouchHandler.detach()
     pointer.tracked = false
   }
 
@@ -374,6 +511,7 @@ function createWebShooterController(): WebShooterController {
 
   const openIntro = () => {
     if (active) return
+    inputMode = resolveWebShooterInputMode()
     introOpen = true
     emitSnapshot()
   }
@@ -386,9 +524,12 @@ function createWebShooterController(): WebShooterController {
 
   const activate = () => {
     if (active) return
-    if (isTouchPrimaryDevice()) {
+    const resolved = resolveWebShooterInputMode()
+    inputMode = resolved
+
+    if (resolved === 'unsupported') {
       introOpen = false
-      showHud('DESKTOP POINTER REQUIRED')
+      showHud('INPUT NOT SUPPORTED')
       return
     }
     if (prefersReducedMotion()) {
@@ -396,29 +537,45 @@ function createWebShooterController(): WebShooterController {
       showHud('REDUCED MOTION ENABLED')
       return
     }
+
     introOpen = false
     active = true
     interactionState = 'aiming'
     resetBody()
-    setWebsiteIsolation(true)
+    setWebsiteIsolation(true, resolved)
     refreshAnchors()
-    attachListeners()
+    attachSharedListeners()
+
+    if (resolved === 'mobile') {
+      if (mobilePlayZoneEl) {
+        mobileTouchHandler.attach(mobilePlayZoneEl)
+      }
+    } else {
+      attachDesktopListeners()
+    }
+
     startLoop()
     showHud('WEB SHOOTER ARMED')
   }
 
   const deactivate = () => {
     if (!active) return
+    const prevMode = inputMode
     active = false
     interactionState = 'idle'
     stopLoop()
-    detachListeners()
+    detachAllGameListeners()
     resetBody()
-    setWebsiteIsolation(false)
+    setWebsiteIsolation(false, prevMode)
     showHud('WEB SHOOTER DISENGAGED')
-    // Return keyboard focus cleanly to the navbar game trigger if present.
-    const trigger = document.querySelector<HTMLElement>('[title="Play AETHRIX"]')
-    trigger?.focus({ preventScroll: true })
+    // Return keyboard focus cleanly to the visible navbar game trigger if present.
+    const triggers = document.querySelectorAll<HTMLElement>('[title="Play AETHRIX"]')
+    for (const trigger of triggers) {
+      if (trigger.offsetParent !== null) {
+        trigger.focus({ preventScroll: true })
+        break
+      }
+    }
   }
 
   const toggle = () => {
@@ -459,7 +616,7 @@ function createWebShooterController(): WebShooterController {
       if (mountCount === 0) {
         window.removeEventListener('keydown', handleKeyDown)
         stopLoop()
-        detachListeners()
+        detachAllGameListeners()
         clearHudTimer()
         resetBody()
         setWebsiteIsolation(false)
@@ -468,6 +625,7 @@ function createWebShooterController(): WebShooterController {
         interactionState = 'idle'
         hudVisible = false
         frameListener = null
+        mobilePlayZoneEl = null
       }
     }
   }
@@ -487,6 +645,16 @@ function createWebShooterController(): WebShooterController {
       frameListener = listener
       if (listener && active) {
         pushFrame(performance.now() / 1000)
+      }
+    },
+    setMobilePlayZone: (element) => {
+      mobilePlayZoneEl = element
+      if (active && inputMode === 'mobile') {
+        if (element) {
+          mobileTouchHandler.attach(element)
+        } else {
+          mobileTouchHandler.detach()
+        }
       }
     },
     openIntro,
