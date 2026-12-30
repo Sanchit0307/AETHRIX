@@ -100,3 +100,14 @@
     opacity: 0.75 !important;
   }
 }
+
+/* Isolated Game Mode: prevent selection/drag while preserving smooth scrolling. */
+html[data-game-mode='active'],
+html[data-game-mode='active'] body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html[data-game-mode='active'] img {
+  -webkit-user-drag: none;
+}
