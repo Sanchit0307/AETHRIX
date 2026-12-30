@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { webShooterController } from '@/features/webShooter/controller'
+import {
+  getStickmanScale,
+  webShooterController,
+} from '@/features/webShooter/controller'
 import { GameModeIntroModal } from '@/features/webShooter/GameModeIntroModal'
+import { getMobileScrollRailWidth } from '@/features/webShooter/inputMode'
 import { computeTensionCurve } from '@/features/webShooter/physics'
 import { computeStickmanPose } from '@/features/webShooter/stickman'
 import type {
@@ -12,6 +16,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 const INITIAL_SNAPSHOT: WebShooterSnapshot = {
   active: false,
   introOpen: false,
+  inputMode: 'desktop',
   status: 'inactive',
   interactionState: 'idle',
   hudMessage: null,
@@ -30,8 +35,12 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
  */
 export function WebShooterOverlay() {
   const [snapshot, setSnapshot] = useState<WebShooterSnapshot>(INITIAL_SNAPSHOT)
+  const [scrollRailWidth, setScrollRailWidth] = useState<number>(() =>
+    typeof window === 'undefined' ? 56 : getMobileScrollRailWidth(window.innerWidth),
+  )
   const reducedMotion = useReducedMotion()
 
+  const playZoneRef = useRef<HTMLDivElement>(null)
   const anchorLayerRef = useRef<SVGGElement>(null)
   const activeLockCrossRef = useRef<SVGGElement>(null)
   const glowPathRef = useRef<SVGPathElement>(null)
@@ -63,6 +72,26 @@ export function WebShooterOverlay() {
   }, [])
 
   useEffect(() => {
+    if (!snapshot.active || snapshot.inputMode !== 'mobile') {
+      webShooterController.setMobilePlayZone(null)
+      return
+    }
+
+    webShooterController.setMobilePlayZone(playZoneRef.current)
+    const updateRail = () => {
+      setScrollRailWidth(getMobileScrollRailWidth(window.innerWidth))
+    }
+    window.addEventListener('resize', updateRail, { passive: true })
+    window.addEventListener('orientationchange', updateRail)
+
+    return () => {
+      window.removeEventListener('resize', updateRail)
+      window.removeEventListener('orientationchange', updateRail)
+      webShooterController.setMobilePlayZone(null)
+    }
+  }, [snapshot.active, snapshot.inputMode])
+
+  useEffect(() => {
     if (!snapshot.active) {
       webShooterController.setFrameListener(null)
       return
@@ -91,7 +120,8 @@ export function WebShooterOverlay() {
     }
 
     const handleFrame = (frame: WebShooterFrameState) => {
-      const { body, anchors, targetAnchor, activeAnchorKey, pointer, timeSec } = frame
+      const { body, anchors, targetAnchor, activeAnchorKey, pointer, inputMode, timeSec } = frame
+      const stickScale = getStickmanScale(window.innerWidth, inputMode)
 
       // 1. Subtle architectural anchor markers + locked reticle
       for (let i = 0; i < anchorNodes.length; i += 1) {
@@ -152,13 +182,14 @@ export function WebShooterOverlay() {
       const stickGroup = stickGroupRef.current
 
       if (body.visible && stickGroup) {
-        const pose = computeStickmanPose(body, timeSec)
+        const pose = computeStickmanPose(body, timeSec, stickScale)
         handX = pose.handX
         handY = pose.handY
 
         stickGroup.style.opacity = '1'
         stickHeadRef.current?.setAttribute('cx', pose.headX.toFixed(1))
         stickHeadRef.current?.setAttribute('cy', pose.headY.toFixed(1))
+        stickHeadRef.current?.setAttribute('r', (3.2 * stickScale).toFixed(2))
         stickSpineRef.current?.setAttribute('x1', pose.neckX.toFixed(1))
         stickSpineRef.current?.setAttribute('y1', pose.neckY.toFixed(1))
         stickSpineRef.current?.setAttribute('x2', pose.hipX.toFixed(1))
@@ -315,11 +346,17 @@ export function WebShooterOverlay() {
 
       {snapshot.active && (
         <>
-          {/* Whisper-subtle atmospheric dim + 1px perimeter border isolating Game Mode visually */}
+          {/* Whisper-subtle atmospheric dim + 1px perimeter border isolating Game Mode visually.
+              On mobile, the SVG layer itself is pointer-events-none so the separated Play Zone
+              and right-edge Scroll Rail govern touch input cleanly. */}
           <div
             aria-hidden="true"
             data-web-shooter-layer="armed"
-            className="pointer-events-auto fixed inset-0 z-[45] cursor-crosshair select-none overflow-hidden bg-void/14"
+            className={`fixed inset-0 z-[45] overflow-hidden bg-void/14 ${
+              snapshot.inputMode === 'mobile'
+                ? 'pointer-events-none'
+                : 'pointer-events-auto cursor-crosshair select-none'
+            }`}
           >
             <div
               aria-hidden="true"
@@ -474,23 +511,86 @@ export function WebShooterOverlay() {
             </svg>
           </div>
 
-          {/* Unobtrusive active state & Escape pill */}
-          <button
-            type="button"
-            data-game-exit
-            onClick={() => webShooterController.deactivate()}
-            className="surface-glass pointer-events-auto fixed right-[var(--gutter-inline)] top-4 z-50 inline-flex min-h-[32px] items-center gap-2 rounded-sm border-starlight/25 bg-void/70 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-frost-grey transition-colors hover:border-frost-white hover:text-frost-white"
-          >
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-frost-white"
-            />
-            <span>Game Mode</span>
-            <span aria-hidden="true" className="text-silver-grey/50">
-              ·
-            </span>
-            <span className="text-silver-grey">Esc</span>
-          </button>
+          {/* Mobile-only hybrid touch separation:
+              - Left/main play zone captures touch-and-hold / drag strictly (touch-action: none).
+              - Right-edge scroll rail stays pointer-events-none for native vertical scrolling. */}
+          {snapshot.inputMode === 'mobile' && (
+            <>
+              <div
+                ref={playZoneRef}
+                data-web-shooter-play-zone
+                aria-label="Web swinging touch area"
+                style={{ right: `${scrollRailWidth}px` }}
+                className="pointer-events-auto fixed bottom-0 left-0 top-16 z-[46]"
+              />
+
+              <div
+                aria-hidden="true"
+                data-web-shooter-scroll-rail
+                style={{ width: `${scrollRailWidth}px` }}
+                className="pointer-events-none fixed bottom-0 right-0 top-16 z-[46] flex flex-col items-center justify-center border-l border-starlight/16 bg-void/22"
+              >
+                <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-silver-grey/65 [writing-mode:vertical-rl]">
+                  Scroll
+                </span>
+                <svg
+                  width="10"
+                  height="22"
+                  viewBox="0 0 10 22"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="mt-2.5 text-silver-grey/50"
+                >
+                  <path d="M2 5l3-3 3 3" />
+                  <path d="M5 3v16" />
+                  <path d="M2 17l3 3 3-3" />
+                </svg>
+              </div>
+            </>
+          )}
+
+          {/* Unobtrusive active state & Exit control (touch-friendly on mobile, Esc pill on desktop) */}
+          {snapshot.inputMode === 'mobile' ? (
+            <>
+              <div
+                aria-hidden="true"
+                className="surface-glass pointer-events-none fixed left-[var(--gutter-inline)] top-3.5 z-50 inline-flex min-h-[36px] items-center gap-2 rounded-sm border-starlight/20 bg-void/78 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.15em] text-frost-grey"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-frost-white" />
+                <span>Game Mode</span>
+              </div>
+
+              <button
+                type="button"
+                data-game-exit
+                aria-label="Exit Game Mode"
+                onClick={() => webShooterController.deactivate()}
+                className="surface-glass pointer-events-auto fixed right-[var(--gutter-inline)] top-2.5 z-50 inline-flex min-h-[44px] min-w-[74px] items-center justify-center rounded-sm border-frost-white/45 bg-void/85 px-4 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-frost-white transition-colors active:bg-frost-white active:text-void"
+              >
+                Exit
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              data-game-exit
+              onClick={() => webShooterController.deactivate()}
+              className="surface-glass pointer-events-auto fixed right-[var(--gutter-inline)] top-4 z-50 inline-flex min-h-[32px] items-center gap-2 rounded-sm border-starlight/25 bg-void/70 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-frost-grey transition-colors hover:border-frost-white hover:text-frost-white"
+            >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-frost-white"
+              />
+              <span>Game Mode</span>
+              <span aria-hidden="true" className="text-silver-grey/50">
+                ·
+              </span>
+              <span className="text-silver-grey">Esc</span>
+            </button>
+          )}
         </>
       )}
 

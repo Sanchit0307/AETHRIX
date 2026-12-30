@@ -38,7 +38,27 @@ export interface SwingPhysicsBody {
   visible: boolean
 }
 
-export const PHYSICS = {
+export interface PhysicsConfig {
+  readonly subSteps: number
+  readonly gravityAttached: number
+  readonly gravityFree: number
+  readonly cursorTangentForce: number
+  readonly cursorFreeDrift: number
+  readonly dampingAttached: number
+  readonly dampingFree: number
+  readonly maxSpeed: number
+  readonly shootDurationMs: number
+  readonly attachBlendMs: number
+  readonly releaseFadeMs: number
+  readonly minRopeLength: number
+  readonly maxRopeRatio: number
+  readonly boundaryPadX: number
+  readonly boundaryPadTop: number
+  readonly boundaryPadBottom: number
+  readonly trailMaxPoints: number
+}
+
+export const PHYSICS: PhysicsConfig = {
   subSteps: 4, // fixed sub-stepping for crisp, exact pendulum constraint
   gravityAttached: 1120, // px / s^2 while swinging
   gravityFree: 690, // natural gentle hangtime when airborne
@@ -56,7 +76,26 @@ export const PHYSICS = {
   boundaryPadTop: 76,
   boundaryPadBottom: 34,
   trailMaxPoints: 14,
-} as const
+}
+
+/**
+ * Portrait-mobile tuning sharing the exact same physics solver:
+ * shorter rope range, gentler sensitivity, and tighter horizontal containment
+ * so thumb drags remain expressive on 360px-430px viewports.
+ */
+export const MOBILE_PORTRAIT_PHYSICS: PhysicsConfig = {
+  ...PHYSICS,
+  gravityAttached: 940,
+  gravityFree: 590,
+  cursorTangentForce: 5.0,
+  cursorFreeDrift: 1.15,
+  maxSpeed: 1180,
+  minRopeLength: 74,
+  maxRopeRatio: 0.68,
+  boundaryPadX: 20,
+  boundaryPadTop: 78,
+  boundaryPadBottom: 42,
+}
 
 export function createSwingBody(): SwingPhysicsBody {
   return {
@@ -90,6 +129,7 @@ export function attachBodyToAnchor(
   viewportW: number,
   viewportH: number,
   preserveMomentum: boolean,
+  config: PhysicsConfig = PHYSICS,
 ): void {
   if (!preserveMomentum || !body.visible) {
     body.x = startX
@@ -106,16 +146,16 @@ export function attachBodyToAnchor(
   const dy = body.y - anchorY
   const dist = Math.hypot(dx, dy)
   const maxRope = Math.max(
-    PHYSICS.minRopeLength + 40,
-    Math.min(viewportW, viewportH) * PHYSICS.maxRopeRatio,
+    config.minRopeLength + 40,
+    Math.min(viewportW, viewportH) * config.maxRopeRatio,
   )
 
   body.anchorX = anchorX
   body.anchorY = anchorY
   // Preserve current distance on mid-air reattach to prevent snapping jumps.
   body.ropeLength = preserveMomentum
-    ? Math.max(PHYSICS.minRopeLength, Math.min(maxRope, dist))
-    : Math.min(maxRope, Math.max(PHYSICS.minRopeLength, dist))
+    ? Math.max(config.minRopeLength, Math.min(maxRope, dist))
+    : Math.min(maxRope, Math.max(config.minRopeLength, dist))
 
   body.attached = true
   body.shootProgress = 0
@@ -130,6 +170,7 @@ export function releaseBody(
   body: SwingPhysicsBody,
   handX?: number,
   handY?: number,
+  config: PhysicsConfig = PHYSICS,
 ): void {
   if (!body.attached) return
   body.releasingStrand = {
@@ -138,7 +179,7 @@ export function releaseBody(
     toX: body.anchorX,
     toY: body.anchorY,
     elapsedMs: 0,
-    durationMs: PHYSICS.releaseFadeMs,
+    durationMs: config.releaseFadeMs,
   }
   body.attached = false
   body.tension = 0
@@ -147,7 +188,7 @@ export function releaseBody(
   // Preserve full tangential momentum cleanly with a restrained release glide.
   const speed = Math.hypot(body.vx, body.vy)
   if (speed > 30) {
-    const scale = Math.min(PHYSICS.maxSpeed / speed, 1.04)
+    const scale = Math.min(config.maxSpeed / speed, 1.04)
     body.vx *= scale
     body.vy *= scale
   }
@@ -164,6 +205,8 @@ export function stepSwingPhysics(
   cursorY: number,
   viewportW: number,
   viewportH: number,
+  config: PhysicsConfig = PHYSICS,
+  boundaryRightOverride?: number,
 ): void {
   // Always tick release fade smoothly even if idle.
   if (body.releasingStrand) {
@@ -176,25 +219,25 @@ export function stepSwingPhysics(
   if (!body.visible || viewportW < 120 || viewportH < 120) return
 
   const dt = Math.min(0.032, Math.max(0.001, dtRaw))
-  const subDt = dt / PHYSICS.subSteps
+  const subDt = dt / config.subSteps
   const prevVx = body.vx
   const prevVy = body.vy
 
   let maxSubTension = 0
 
-  for (let step = 0; step < PHYSICS.subSteps; step += 1) {
+  for (let step = 0; step < config.subSteps; step += 1) {
     const frameScale = subDt * 60
 
     if (body.attached) {
       body.attachedAgeMs += subDt * 1000
-      body.shootProgress = Math.min(1, body.attachedAgeMs / PHYSICS.shootDurationMs)
+      body.shootProgress = Math.min(1, body.attachedAgeMs / config.shootDurationMs)
       body.attachBlend = Math.min(
         1,
-        body.attachBlend + (subDt * 1000) / PHYSICS.attachBlendMs,
+        body.attachBlend + (subDt * 1000) / config.attachBlendMs,
       )
 
       // Gravity
-      body.vy += PHYSICS.gravityAttached * subDt
+      body.vy += config.gravityAttached * subDt
 
       // Compute rope unit vectors for tangential cursor pumping
       const rx = body.x - body.anchorX
@@ -210,7 +253,7 @@ export function stepSwingPhysics(
       const toCursorY = cursorY - body.y
       const tangentInput = toCursorX * tx + toCursorY * ty
       const clampedTangent = Math.max(-720, Math.min(720, tangentInput))
-      const accelT = clampedTangent * PHYSICS.cursorTangentForce
+      const accelT = clampedTangent * config.cursorTangentForce
       body.vx += tx * accelT * subDt
       body.vy += ty * accelT * subDt
 
@@ -240,7 +283,7 @@ export function stepSwingPhysics(
 
         const speedSq = body.vx * body.vx + body.vy * body.vy
         const centripetal = speedSq / Math.max(body.ropeLength, 1)
-        const gravTension = Math.max(0, ny) * PHYSICS.gravityAttached
+        const gravTension = Math.max(0, ny) * config.gravityAttached
         const rawTension = (centripetal + gravTension) / 2100
         maxSubTension = Math.max(maxSubTension, Math.min(1, rawTension + stretch * 0.04))
       } else {
@@ -248,36 +291,39 @@ export function stepSwingPhysics(
         maxSubTension = Math.max(maxSubTension, Math.max(0, (slackRatio - 0.86) * 2.1))
       }
 
-      const damp = Math.pow(PHYSICS.dampingAttached, frameScale)
+      const damp = Math.pow(config.dampingAttached, frameScale)
       body.vx *= damp
       body.vy *= damp
     } else {
       // Airborne ballistic arc with very subtle cursor steering
-      body.vy += PHYSICS.gravityFree * subDt
-      const steerX = Math.max(-420, Math.min(420, (cursorX - body.x) * PHYSICS.cursorFreeDrift))
+      body.vy += config.gravityFree * subDt
+      const steerX = Math.max(-420, Math.min(420, (cursorX - body.x) * config.cursorFreeDrift))
       body.vx += steerX * subDt * 0.25
 
       body.x += body.vx * subDt
       body.y += body.vy * subDt
 
-      const damp = Math.pow(PHYSICS.dampingFree, frameScale)
+      const damp = Math.pow(config.dampingFree, frameScale)
       body.vx *= damp
       body.vy *= damp
     }
 
     // Velocity cap for guaranteed stability
     const speed = Math.hypot(body.vx, body.vy)
-    if (speed > PHYSICS.maxSpeed) {
-      const k = PHYSICS.maxSpeed / speed
+    if (speed > config.maxSpeed) {
+      const k = config.maxSpeed / speed
       body.vx *= k
       body.vy *= k
     }
 
     // Cushioned viewport bounds
-    const minX = PHYSICS.boundaryPadX
-    const maxX = Math.max(minX + 10, viewportW - PHYSICS.boundaryPadX)
-    const minY = PHYSICS.boundaryPadTop
-    const maxY = Math.max(minY + 10, viewportH - PHYSICS.boundaryPadBottom)
+    const minX = config.boundaryPadX
+    const maxX = Math.max(
+      minX + 10,
+      boundaryRightOverride ?? viewportW - config.boundaryPadX,
+    )
+    const minY = config.boundaryPadTop
+    const maxY = Math.max(minY + 10, viewportH - config.boundaryPadBottom)
 
     if (body.x < minX) {
       body.x = minX
@@ -320,7 +366,7 @@ export function stepSwingPhysics(
   body.smoothedAngle += (targetAngle - body.smoothedAngle) * angleLerp
 
   body.trail.push({ x: body.x, y: body.y })
-  if (body.trail.length > PHYSICS.trailMaxPoints) {
+  if (body.trail.length > config.trailMaxPoints) {
     body.trail.shift()
   }
 }
