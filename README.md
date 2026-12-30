@@ -33,13 +33,15 @@ The screenshots below are intended to show the real interface: the home experien
 
 > Screenshot assets are being added under `docs/screenshots/`. Once those files are present on this branch, the images will render here.
 
-| Home | Projects |
-|---|---|
-| `docs/screenshots/home.webp` | `docs/screenshots/projects.webp` |
+<p align="center">
+  <img src="./docs/screenshots/home.webp" alt="AETHRIX home page with its cosmic starfield hero" width="48%" />
+  <img src="./docs/screenshots/projects.webp" alt="AETHRIX selected projects showcase" width="48%" />
+</p>
 
-| GitHub dashboard | Tech stack |
-|---|---|
-| `docs/screenshots/dashboard.webp` | `docs/screenshots/tech-stack.webp` |
+<p align="center">
+  <img src="./docs/screenshots/dashboard.webp" alt="AETHRIX GitHub developer activity dashboard" width="48%" />
+  <img src="./docs/screenshots/tech-stack.webp" alt="AETHRIX interactive technology stack cards" width="48%" />
+</p>
 
 ## Technology stack
 
