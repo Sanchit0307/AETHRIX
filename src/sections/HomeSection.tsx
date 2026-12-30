@@ -123,7 +123,7 @@ export function HomeSection() {
 
           <h1
             id="home-heading"
-            className="font-display text-[clamp(2.9rem,8.4vw,7.4rem)] font-medium uppercase leading-[0.94] tracking-[-0.035em] text-frost-white"
+            className="font-display text-[clamp(2.4rem,8.4vw,7.4rem)] font-medium uppercase leading-[0.94] tracking-[-0.035em] text-frost-white"
           >
             <span className="block overflow-hidden pb-1">
               <span data-hero-line className="block">
@@ -151,9 +151,9 @@ export function HomeSection() {
         <button
           type="button"
           data-hero-scroll
-          onClick={() => scrollTo('#portrait')}
-          aria-label="Scroll to portrait section"
-          className="group flex flex-col items-center gap-3 transition-opacity duration-200 hover:opacity-100"
+          onClick={() => scrollTo('#about')}
+          aria-label="Scroll to about section"
+          className="group flex min-h-[44px] flex-col items-center justify-center gap-3 px-4 transition-opacity duration-200 hover:opacity-100"
         >
           <span className="tech-label text-silver-grey transition-colors duration-150 group-hover:text-frost-white">
             Scroll

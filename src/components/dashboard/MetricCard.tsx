@@ -45,7 +45,7 @@ export function MetricCard({
       data-dash-card
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="surface-glass flex flex-col justify-between rounded-sm p-5 transition-colors duration-300 hover:border-starlight/30 will-change-transform"
+      className="surface-glass flex min-w-0 flex-col justify-between rounded-sm p-4 transition-colors duration-300 hover:border-starlight/30 sm:p-5 will-change-transform"
     >
       <p className="tech-label">{label}</p>
 

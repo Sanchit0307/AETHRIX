@@ -14,15 +14,17 @@ import {
   loadGitHubDashboard,
 } from '@/lib/github'
 import { gsap } from '@/lib/gsap'
+import { getRevealFromVars, getRevealToVars, MOTION } from '@/lib/motion'
 import type { GitHubDashboardSnapshot } from '@/types/github'
 
 /**
- * Live GitHub Developer Dashboard integrated into the cosmic starfield aesthetic.
+ * Section 05 — Live GitHub Developer Dashboard integrated into the cosmic aesthetic.
  * Fetches public REST API data without tokens, caches responses locally,
  * handles rate limits gracefully, and animates metrics/charts with GSAP.
  */
 export function DashboardSection() {
   const sectionRef = useRef<HTMLElement>(null)
+  const isCompact = useMediaQuery('(max-width: 767px)')
   const isCoarsePointer = useMediaQuery('(pointer: coarse)')
   const reducedMotion = useReducedMotion()
   const [snapshot, setSnapshot] = useState<GitHubDashboardSnapshot | null>(null)
@@ -109,24 +111,19 @@ export function DashboardSection() {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '[data-dash-heading]',
-        { y: 24, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.85,
-          ease: 'power3.out',
+        getRevealFromVars({ y: 20, isCompact }),
+        getRevealToVars({
+          trigger: scope,
+          start: 'top 82%',
+          duration: MOTION.durationBase,
           stagger: 0.08,
-          scrollTrigger: {
-            trigger: scope,
-            start: 'top 76%',
-            once: true,
-          },
-        },
+          isCompact,
+        }),
       )
     }, scope)
 
     return () => ctx.revert()
-  }, [reducedMotion])
+  }, [isCompact, reducedMotion])
 
   // Animate numeric metrics, repo cards, contribution calendar, and language bars once data arrives.
   useLayoutEffect(() => {
@@ -228,25 +225,25 @@ export function DashboardSection() {
       ref={sectionRef}
       id="dashboard"
       aria-labelledby="dashboard-heading"
-      className="relative z-20 px-[var(--gutter-inline)] py-28 md:py-36"
+      className="relative z-20 px-[var(--gutter-inline)] py-20 sm:py-24 md:py-36"
     >
       <div className="mx-auto w-full max-w-[var(--content-max-width)]">
         {/* Header */}
-        <div className="mb-12 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div className="mb-10 flex flex-col gap-5 md:mb-12 md:flex-row md:items-end md:justify-between">
           <div>
             <p data-dash-heading className="tech-label text-starlight/75">
-              06 / Live Telemetry
+              05 / Live Telemetry
             </p>
             <h2
               id="dashboard-heading"
               data-dash-heading
-              className="mt-3 font-display text-[clamp(2.1rem,4.4vw,3.6rem)] font-medium leading-[1.03] tracking-[-0.03em] text-frost-white"
+              className="mt-3 font-display text-[clamp(1.85rem,4.4vw,3.6rem)] font-medium leading-[1.04] tracking-[-0.03em] text-frost-white"
             >
               GitHub / Developer Activity
             </h2>
           </div>
 
-          <div data-dash-heading className="flex flex-wrap items-center gap-4">
+          <div data-dash-heading className="flex flex-wrap items-center gap-3 sm:gap-4">
             {snapshot && !loading && (
               <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-silver-grey">
                 {snapshot.fromCache ? 'Cached · ' : 'Live · '}
@@ -257,7 +254,7 @@ export function DashboardSection() {
               type="button"
               disabled={loading || refreshing}
               onClick={() => void fetchData(true)}
-              className="border border-silver-grey/25 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-frost-grey transition-colors hover:border-frost-white hover:text-frost-white disabled:opacity-50"
+              className="inline-flex min-h-[40px] items-center border border-silver-grey/25 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-frost-grey transition-colors hover:border-frost-white hover:text-frost-white disabled:opacity-50"
             >
               {refreshing ? 'Syncing...' : 'Refresh'}
             </button>
@@ -265,7 +262,7 @@ export function DashboardSection() {
               href={GITHUB_PROFILE_URL}
               target="_blank"
               rel="noreferrer noopener"
-              className="border border-starlight/25 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-frost-white transition-colors hover:border-frost-white"
+              className="inline-flex min-h-[40px] items-center border border-starlight/25 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-frost-white transition-colors hover:border-frost-white"
             >
               @{GITHUB_USERNAME} ↗
             </a>

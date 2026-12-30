@@ -39,11 +39,11 @@ export function App() {
       <SkipLink />
       <ExperienceCanvas />
       <Navigation />
-      <main id="main-content" className="relative z-20">
+      <main id="main-content" className="relative z-20 overflow-x-clip">
         <HomeSection />
+        <AboutSection />
         <PortraitSection />
         <ProjectsSection />
-        <AboutSection />
         <TechStackSection />
         <DashboardSection />
         <ContactSection />

@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { gsap } from '@/lib/gsap'
+import { getRevealFromVars, getRevealToVars, MOTION } from '@/lib/motion'
 
 const ABOUT_LINES: readonly string[] = [
   'I am a B.Tech Computer Science student at SRM University, Delhi-NCR, focused on software development and building thoughtful digital products.',
@@ -8,27 +10,9 @@ const ABOUT_LINES: readonly string[] = [
   'I enjoy exploring modern web technologies, frontend architecture, and interactive experiences that feel calm and deliberate.',
 ]
 
-const SKILL_GROUPS: readonly { group: string; items: readonly string[] }[] = [
-  {
-    group: 'Languages',
-    items: ['Python', 'JavaScript', 'TypeScript', 'SQL'],
-  },
-  {
-    group: 'Frontend & Web',
-    items: ['HTML', 'CSS', 'React', 'Next.js', 'Tailwind CSS', 'Astro', 'Vite'],
-  },
-  {
-    group: 'Backend & Data',
-    items: ['Node.js', 'Express.js', 'Firebase', 'Firestore', 'Supabase', 'PostgreSQL', 'MySQL', 'MongoDB'],
-  },
-  {
-    group: 'Tools',
-    items: ['Git', 'GitHub', 'Vercel', 'VS Code'],
-  },
-]
-
 export function AboutSection() {
   const sectionRef = useRef<HTMLElement>(null)
+  const isCompact = useMediaQuery('(max-width: 767px)')
   const reducedMotion = useReducedMotion()
 
   useLayoutEffect(() => {
@@ -36,10 +20,11 @@ export function AboutSection() {
     if (!scope) return
 
     if (reducedMotion) {
-      gsap.set('[data-about-reveal], [data-about-line], [data-about-skill]', {
+      gsap.set('[data-about-reveal], [data-about-line]', {
         y: 0,
         yPercent: 0,
         opacity: 1,
+        clearProps: 'filter',
       })
       return
     }
@@ -47,116 +32,83 @@ export function AboutSection() {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '[data-about-reveal]',
-        { y: 24, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.85,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: scope,
-            start: 'top 76%',
-            once: true,
-          },
-        },
+        getRevealFromVars({ y: 20, isCompact }),
+        getRevealToVars({
+          trigger: scope,
+          start: 'top 82%',
+          duration: MOTION.durationBase,
+          stagger: 0.08,
+          isCompact,
+        }),
       )
 
       gsap.fromTo(
         '[data-about-line]',
-        { yPercent: 105, opacity: 0 },
+        { yPercent: isCompact ? 65 : 100, opacity: 0 },
         {
           yPercent: 0,
           opacity: 1,
-          duration: 0.9,
-          ease: 'power4.out',
-          stagger: 0.14,
+          duration: isCompact ? 0.68 : MOTION.durationSlow,
+          ease: MOTION.easeDisplay,
+          stagger: isCompact ? 0.08 : 0.12,
           scrollTrigger: {
             trigger: '[data-about-lines]',
-            start: 'top 78%',
-            once: true,
-          },
-        },
-      )
-
-      gsap.fromTo(
-        '[data-about-skill]',
-        { y: 20, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.72,
-          ease: 'power3.out',
-          stagger: 0.08,
-          scrollTrigger: {
-            trigger: '[data-about-skills]',
             start: 'top 84%',
             once: true,
           },
         },
       )
 
-      gsap.to('[data-about-parallax]', {
-        y: -34,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: scope,
-          start: 'top bottom',
-          end: 'bottom top',
-          scrub: 0.8,
-        },
-      })
+      if (!isCompact) {
+        gsap.to('[data-about-parallax]', {
+          y: -30,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: scope,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 0.8,
+          },
+        })
+      }
     }, scope)
 
     return () => ctx.revert()
-  }, [reducedMotion])
+  }, [isCompact, reducedMotion])
 
   return (
     <section
       ref={sectionRef}
       id="about"
       aria-labelledby="about-heading"
-      className="relative z-20 px-[var(--gutter-inline)] py-28 md:py-40"
+      className="relative z-20 px-[var(--gutter-inline)] py-16 sm:py-20 md:py-28"
     >
-      <div className="mx-auto grid w-full max-w-[var(--content-max-width)] grid-cols-1 gap-12 md:grid-cols-12 md:gap-16">
+      <div className="mx-auto grid w-full max-w-[var(--content-max-width)] grid-cols-1 items-start gap-8 md:grid-cols-12 md:gap-16">
         <div data-about-parallax className="md:col-span-4">
           <p data-about-reveal className="tech-label text-starlight/75">
-            04 / About
+            02 / About
           </p>
           <h2
             id="about-heading"
             data-about-reveal
-            className="mt-4 font-display text-[clamp(2.3rem,4.8vw,3.9rem)] font-medium leading-[1.02] tracking-[-0.03em] text-frost-white"
+            className="mt-3 font-display text-[clamp(2rem,4.8vw,3.9rem)] font-medium leading-[1.02] tracking-[-0.03em] text-frost-white md:mt-4"
           >
             About
           </h2>
-          <p data-about-reveal className="tech-label mt-6 text-silver-grey">
+          <p data-about-reveal className="tech-label mt-4 text-silver-grey md:mt-6">
             SRM University · 2025 – 2029
           </p>
         </div>
 
         <div className="md:col-span-8">
-          <div data-about-lines className="space-y-6">
+          <div data-about-lines className="space-y-5 md:space-y-6">
             {ABOUT_LINES.map((line) => (
               <div key={line} className="overflow-hidden">
                 <p
                   data-about-line
-                  className="font-display text-[clamp(1.3rem,2.45vw,2.05rem)] font-normal leading-[1.34] tracking-[-0.02em] text-frost-white/95"
+                  className="font-display text-[clamp(1.2rem,2.45vw,2.05rem)] font-normal leading-[1.36] tracking-[-0.02em] text-frost-white/95 md:leading-[1.34]"
                 >
                   {line}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div
-            data-about-skills
-            className="mt-16 grid grid-cols-1 gap-8 border-t border-starlight/12 pt-10 sm:grid-cols-2"
-          >
-            {SKILL_GROUPS.map((category) => (
-              <div key={category.group} data-about-skill>
-                <h3 className="tech-label text-frost-white">{category.group}</h3>
-                <p className="mt-3 text-[0.9375rem] leading-[1.7] text-silver-grey">
-                  {category.items.join(' · ')}
                 </p>
               </div>
             ))}

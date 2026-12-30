@@ -163,13 +163,13 @@ export function ProjectCard({ project, enableTilt }: ProjectCardProps) {
             </ul>
 
             {(project.liveUrl || project.githubUrl) && (
-              <div className="mt-6 flex flex-wrap items-center gap-6">
+              <div className="mt-5 flex flex-wrap items-center gap-5 sm:mt-6 sm:gap-6">
                 {project.liveUrl && (
                   <a
                     href={project.liveUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-frost-white transition-opacity duration-150 hover:opacity-75"
+                    className="inline-flex min-h-[40px] items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-frost-white transition-opacity duration-150 hover:opacity-75"
                   >
                     Live Site
                     <span aria-hidden="true">↗</span>
@@ -180,7 +180,7 @@ export function ProjectCard({ project, enableTilt }: ProjectCardProps) {
                     href={project.githubUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-silver-grey transition-colors duration-150 hover:text-frost-white"
+                    className="inline-flex min-h-[40px] items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-silver-grey transition-colors duration-150 hover:text-frost-white"
                   >
                     GitHub
                     <span aria-hidden="true">↗</span>

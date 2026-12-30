@@ -4,14 +4,16 @@ import { TECH_STACK } from '@/data/techStack'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { gsap } from '@/lib/gsap'
+import { getRevealFromVars, getRevealToVars, MOTION } from '@/lib/motion'
 
 /**
- * Scene 5 — Dedicated interactive 3D Tech Stack experience.
+ * Section 04 — Dedicated interactive 3D Tech Stack experience.
  * Floating frosted-glass cards grouped across verified Frontend, Backend & Services,
  * and Tools categories with click/tap-to-flip descriptions.
  */
 export function TechStackSection() {
   const sectionRef = useRef<HTMLElement>(null)
+  const isCompact = useMediaQuery('(max-width: 767px)')
   const isCoarsePointer = useMediaQuery('(pointer: coarse)')
   const reducedMotion = useReducedMotion()
 
@@ -20,26 +22,25 @@ export function TechStackSection() {
     if (!scope) return
 
     if (reducedMotion) {
-      gsap.set('[data-stack-heading], [data-stack-card]', { y: 0, opacity: 1 })
+      gsap.set('[data-stack-heading], [data-stack-card]', {
+        y: 0,
+        opacity: 1,
+        clearProps: 'filter',
+      })
       return
     }
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '[data-stack-heading]',
-        { y: 24, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.85,
-          ease: 'power3.out',
+        getRevealFromVars({ y: 20, isCompact }),
+        getRevealToVars({
+          trigger: scope,
+          start: 'top 82%',
+          duration: MOTION.durationBase,
           stagger: 0.08,
-          scrollTrigger: {
-            trigger: scope,
-            start: 'top 76%',
-            once: true,
-          },
-        },
+          isCompact,
+        }),
       )
 
       const groups = scope.querySelectorAll<HTMLElement>('[data-stack-group]')
@@ -47,25 +48,21 @@ export function TechStackSection() {
         const cards = group.querySelectorAll<HTMLElement>('[data-stack-card]')
         gsap.fromTo(
           cards,
-          { y: 32, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.78,
-            ease: 'power3.out',
-            stagger: 0.07,
-            scrollTrigger: {
-              trigger: group,
-              start: 'top 82%',
-              once: true,
-            },
-          },
+          getRevealFromVars({ y: 24, isCompact, withBlur: false }),
+          getRevealToVars({
+            trigger: group,
+            start: 'top 86%',
+            duration: MOTION.durationFast,
+            stagger: 0.06,
+            isCompact,
+            withBlur: false,
+          }),
         )
       })
     }, scope)
 
     return () => ctx.revert()
-  }, [reducedMotion])
+  }, [isCompact, reducedMotion])
 
   const enableTilt = !reducedMotion && !isCoarsePointer
 
@@ -74,18 +71,18 @@ export function TechStackSection() {
       ref={sectionRef}
       id="stack"
       aria-labelledby="stack-heading"
-      className="relative z-20 px-[var(--gutter-inline)] py-28 md:py-36"
+      className="relative z-20 px-[var(--gutter-inline)] py-20 sm:py-24 md:py-36"
     >
       <div className="mx-auto w-full max-w-[var(--content-max-width)]">
-        <div className="mb-16 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="mb-12 flex flex-col gap-4 md:mb-16 md:flex-row md:items-end md:justify-between">
           <div>
             <p data-stack-heading className="tech-label text-starlight/75">
-              05 / Tech Stack
+              04 / Tech Stack
             </p>
             <h2
               id="stack-heading"
               data-stack-heading
-              className="mt-3 font-display text-[clamp(2.25rem,4.6vw,3.75rem)] font-medium leading-[1.02] tracking-[-0.03em] text-frost-white"
+              className="mt-3 font-display text-[clamp(2rem,4.6vw,3.75rem)] font-medium leading-[1.02] tracking-[-0.03em] text-frost-white"
             >
               Tools &amp; Craft
             </h2>

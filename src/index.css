@@ -6,6 +6,7 @@
     background-color: var(--color-void);
     color: var(--color-frost-grey);
     font-family: var(--font-sans);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;

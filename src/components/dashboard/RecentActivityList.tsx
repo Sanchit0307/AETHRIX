@@ -13,7 +13,7 @@ export function RecentActivityList({
   error,
 }: RecentActivityListProps) {
   return (
-    <div data-dash-card className="surface-glass flex h-full flex-col justify-between rounded-sm p-6 sm:p-7">
+    <div data-dash-card className="surface-glass flex h-full min-w-0 flex-col justify-between rounded-sm p-5 sm:p-7">
       <div>
         <div className="flex items-baseline justify-between border-b border-starlight/12 pb-4">
           <p className="tech-label text-frost-white">Recent Public Activity</p>

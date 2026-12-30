@@ -1,14 +1,16 @@
 import { useLayoutEffect, useRef } from 'react'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { gsap } from '@/lib/gsap'
 
 /**
- * Scene 2 — Dedicated dominant portrait reveal.
- * Pinned cinematic unveiling where Sanchit's real photograph fills the frame
+ * Dominant portrait reveal integrated cleanly into the 02 / About arc.
+ * Pinned cinematic unveiling where Sanchit's photograph fills the frame
  * first, and supporting typography emerges progressively deeper in the scroll.
  */
 export function PortraitSection() {
   const sectionRef = useRef<HTMLElement>(null)
+  const isCompact = useMediaQuery('(max-width: 767px)')
   const reducedMotion = useReducedMotion()
 
   useLayoutEffect(() => {
@@ -31,9 +33,9 @@ export function PortraitSection() {
         scrollTrigger: {
           trigger: scope,
           start: 'top top',
-          end: '+=165%',
+          end: isCompact ? '+=110%' : '+=155%',
           pin: true,
-          scrub: 0.75,
+          scrub: 0.72,
           anticipatePin: 1,
         },
       })
@@ -106,43 +108,43 @@ export function PortraitSection() {
     }, scope)
 
     return () => ctx.revert()
-  }, [reducedMotion])
+  }, [isCompact, reducedMotion])
 
   return (
     <section
       ref={sectionRef}
       id="portrait"
       aria-label="Portrait of Sanchit Marwah"
-      className="relative z-20 flex min-h-svh w-full flex-col items-center justify-center overflow-hidden px-[var(--gutter-inline)] py-20"
+      className="relative z-20 flex min-h-svh w-full flex-col items-center justify-center overflow-hidden px-[var(--gutter-inline)] py-16 md:py-20"
     >
       <div
         data-portrait-stage
         className="relative mx-auto flex w-full max-w-[var(--content-max-width)] flex-col items-center justify-center"
       >
-        {/* Minimal top index emerging after the photo establishes */}
+        {/* Minimal top label tying portrait into the About narrative arc */}
         <p
           data-portrait-meta
-          className="tech-label mb-6 text-starlight/80"
+          className="tech-label mb-5 text-starlight/80 md:mb-6"
         >
-          02 / Portrait
+          Portrait
         </p>
 
-        {/* Dominant centered photograph */}
-        <div className="relative w-full max-w-[21rem] sm:max-w-[25rem] md:max-w-[29rem]">
+        {/* Dominant centered photograph with safe 360px inset for corner ticks */}
+        <div className="relative w-full max-w-[calc(100%-1.5rem)] sm:max-w-[25rem] md:max-w-[29rem]">
           <div
             data-portrait-corners
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-3.5 sm:-inset-5"
+            className="pointer-events-none absolute -inset-2.5 sm:-inset-5"
           >
-            <span className="absolute left-0 top-0 h-5 w-5 border-l border-t border-starlight/35" />
-            <span className="absolute right-0 top-0 h-5 w-5 border-r border-t border-starlight/35" />
-            <span className="absolute bottom-0 left-0 h-5 w-5 border-b border-l border-starlight/35" />
-            <span className="absolute bottom-0 right-0 h-5 w-5 border-b border-r border-starlight/35" />
+            <span className="absolute left-0 top-0 h-4 w-4 border-l border-t border-starlight/35 sm:h-5 sm:w-5" />
+            <span className="absolute right-0 top-0 h-4 w-4 border-r border-t border-starlight/35 sm:h-5 sm:w-5" />
+            <span className="absolute bottom-0 left-0 h-4 w-4 border-b border-l border-starlight/35 sm:h-5 sm:w-5" />
+            <span className="absolute bottom-0 right-0 h-4 w-4 border-b border-r border-starlight/35 sm:h-5 sm:w-5" />
           </div>
 
           <figure
             data-portrait-frame
-            className="relative aspect-[4/5] max-h-[68svh] w-full overflow-hidden border border-starlight/15 bg-midnight/70"
+            className="relative aspect-[4/5] max-h-[62svh] w-full overflow-hidden border border-starlight/15 bg-midnight/70 sm:max-h-[68svh]"
           >
             <img
               data-portrait-img

@@ -10,8 +10,8 @@ export function Navigation() {
   useEffect(() => {
     const sections: Array<{ id: NavItem['id']; el: HTMLElement | null }> = [
       { id: 'home', el: document.getElementById('home') },
-      { id: 'projects', el: document.getElementById('projects') },
       { id: 'about', el: document.getElementById('about') },
+      { id: 'projects', el: document.getElementById('projects') },
       { id: 'stack', el: document.getElementById('stack') },
       { id: 'dashboard', el: document.getElementById('dashboard') },
       { id: 'contact', el: document.getElementById('contact') },
@@ -33,11 +33,12 @@ export function Navigation() {
       if (s.el) observer.observe(s.el)
     })
 
+    // Portrait follows directly beneath About and belongs to the About arc.
     const portraitEl = document.getElementById('portrait')
     const portraitObserver = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          setActiveId('home')
+          setActiveId('about')
         }
       },
       { rootMargin: '-35% 0px -45% 0px', threshold: 0.2 },
@@ -50,6 +51,15 @@ export function Navigation() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mobileOpen])
+
   const handleNavigate = (id: NavItem['id']) => {
     setMobileOpen(false)
     setActiveId(id)
@@ -59,16 +69,16 @@ export function Navigation() {
   return (
     <header
       data-hero-nav
-      className="fixed inset-x-0 top-0 z-40 border-b border-starlight/10 bg-void/55 backdrop-blur-md"
+      className="fixed inset-x-0 top-0 z-40 border-b border-starlight/10 bg-void/65 backdrop-blur-md"
     >
-      <div className="mx-auto flex h-16 max-w-[var(--content-max-width)] items-center justify-between px-[var(--gutter-inline)]">
+      <div className="mx-auto flex h-16 max-w-[var(--content-max-width)] items-center justify-between gap-4 px-[var(--gutter-inline)]">
         <a
           href="#home"
           onClick={(event) => {
             event.preventDefault()
             handleNavigate('home')
           }}
-          className="font-display text-xs font-medium uppercase tracking-[0.22em] text-frost-white transition-opacity duration-150 hover:opacity-80 sm:text-[13px]"
+          className="flex min-h-[44px] items-center font-display text-xs font-medium uppercase tracking-[0.2em] text-frost-white transition-opacity duration-200 hover:opacity-80 sm:text-[13px] sm:tracking-[0.22em]"
         >
           Sanchit Marwah
         </a>
@@ -86,7 +96,7 @@ export function Navigation() {
                       event.preventDefault()
                       handleNavigate(item.id)
                     }}
-                    className={`relative py-1 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors duration-200 ${
+                    className={`relative inline-flex items-center py-1 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors duration-200 ${
                       isActive
                         ? 'text-frost-white'
                         : 'text-silver-grey hover:text-frost-white'
@@ -95,7 +105,7 @@ export function Navigation() {
                     {item.label}
                     <span
                       aria-hidden="true"
-                      className={`absolute inset-x-0 -bottom-0.5 h-px bg-frost-white transition-transform duration-300 ${
+                      className={`absolute inset-x-0 -bottom-0.5 h-px origin-center bg-frost-white transition-transform duration-300 ease-out ${
                         isActive ? 'scale-x-100' : 'scale-x-0'
                       }`}
                     />
@@ -111,7 +121,7 @@ export function Navigation() {
           aria-expanded={mobileOpen}
           aria-controls="mobile-navigation"
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="font-mono text-[11px] uppercase tracking-[0.16em] text-frost-grey transition-colors hover:text-frost-white md:hidden"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-end font-mono text-[11px] uppercase tracking-[0.16em] text-frost-grey transition-colors duration-150 hover:text-frost-white md:hidden"
         >
           {mobileOpen ? 'Close' : 'Menu'}
         </button>
@@ -121,10 +131,10 @@ export function Navigation() {
         <nav
           id="mobile-navigation"
           aria-label="Mobile navigation"
-          className="border-t border-starlight/10 bg-void/95 px-[var(--gutter-inline)] py-5 backdrop-blur-lg md:hidden"
+          className="border-t border-starlight/10 bg-void/95 px-[var(--gutter-inline)] py-3 backdrop-blur-lg md:hidden"
         >
-          <ul className="flex flex-col gap-4">
-            {NAV_ITEMS.map((item) => {
+          <ul className="flex flex-col divide-y divide-starlight/8">
+            {NAV_ITEMS.map((item, idx) => {
               const isActive = activeId === item.id
               return (
                 <li key={item.id}>
@@ -135,11 +145,14 @@ export function Navigation() {
                       event.preventDefault()
                       handleNavigate(item.id)
                     }}
-                    className={`block py-1 font-mono text-xs uppercase tracking-[0.18em] ${
-                      isActive ? 'text-frost-white' : 'text-silver-grey'
+                    className={`flex min-h-[48px] items-center justify-between py-2 font-mono text-xs uppercase tracking-[0.18em] transition-colors ${
+                      isActive ? 'text-frost-white' : 'text-silver-grey hover:text-frost-white'
                     }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    <span className="text-[10px] text-silver-grey/60 tabular-nums">
+                      0{idx + 1}
+                    </span>
                   </a>
                 </li>
               )

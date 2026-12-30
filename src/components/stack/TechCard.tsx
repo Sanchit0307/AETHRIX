@@ -79,7 +79,7 @@ export function TechCard({ item, enableTilt, reducedMotion }: TechCardProps) {
             }}
           >
             {/* Front Face */}
-            <div className="surface-glass absolute inset-0 flex flex-col justify-between overflow-hidden rounded-sm p-5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] transition-colors duration-300 group-hover:border-starlight/35 [backface-visibility:hidden]">
+            <div className="surface-glass absolute inset-0 flex flex-col justify-between overflow-hidden rounded-sm p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] transition-colors duration-300 group-hover:border-starlight/35 sm:p-5 [backface-visibility:hidden]">
               <div
                 ref={sheenRef}
                 aria-hidden="true"
@@ -88,12 +88,12 @@ export function TechCard({ item, enableTilt, reducedMotion }: TechCardProps) {
 
               <div className="relative z-10 flex items-center justify-between">
                 <svg
-                  width="28"
-                  height="28"
+                  width="26"
+                  height="26"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
-                  className="text-frost-white transition-transform duration-300 group-hover:scale-105"
+                  className="text-frost-white transition-transform duration-300 group-hover:scale-105 sm:h-7 sm:w-7"
                 >
                   <path d={item.iconPath} />
                 </svg>
@@ -106,24 +106,26 @@ export function TechCard({ item, enableTilt, reducedMotion }: TechCardProps) {
               </div>
 
               <div className="relative z-10">
-                <p className="font-display text-lg font-medium tracking-[-0.02em] text-frost-white">
+                <p className="font-display text-[1rem] font-medium leading-tight tracking-[-0.02em] text-frost-white sm:text-lg">
                   {item.name}
                 </p>
-                <p className="tech-label mt-1 text-silver-grey/75">
+                <p className="tech-label mt-1 text-[10px] text-silver-grey/75 sm:text-[0.6875rem]">
                   {enableTilt ? 'Hover · Click to flip' : 'Tap to flip'}
                 </p>
               </div>
             </div>
 
             {/* Back Face */}
-            <div className="surface-glass absolute inset-0 flex flex-col justify-between overflow-hidden rounded-sm border-starlight/30 bg-midnight/85 p-5 shadow-[0_18px_40px_rgba(0,0,0,0.5)] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-              <div className="flex items-center justify-between">
-                <span className="tech-label text-frost-white">{item.name}</span>
-                <span aria-hidden="true" className="tech-label text-silver-grey">
+            <div className="surface-glass absolute inset-0 flex flex-col justify-between overflow-hidden rounded-sm border-starlight/30 bg-midnight/85 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.5)] sm:p-5 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-frost-white sm:text-[0.6875rem]">
+                  {item.name}
+                </span>
+                <span aria-hidden="true" className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-silver-grey">
                   Back
                 </span>
               </div>
-              <p className="text-[0.84rem] leading-[1.58] text-frost-grey/90">
+              <p className="text-[0.76rem] leading-[1.48] text-frost-grey/90 sm:text-[0.84rem] sm:leading-[1.58]">
                 {item.description}
               </p>
             </div>

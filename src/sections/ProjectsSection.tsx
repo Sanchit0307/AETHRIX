@@ -211,15 +211,15 @@ export function ProjectsSection() {
       ref={sectionRef}
       id="projects"
       aria-labelledby="projects-heading"
-      className="relative z-20 flex min-h-svh w-full flex-col justify-center overflow-hidden py-24 md:py-20"
+      className="relative z-20 flex min-h-svh w-full flex-col justify-center overflow-hidden py-20 sm:py-24 md:py-20"
     >
-      <div className="mx-auto mb-10 w-full max-w-[var(--content-max-width)] px-[var(--gutter-inline)] md:mb-12">
+      <div className="mx-auto mb-8 w-full max-w-[var(--content-max-width)] px-[var(--gutter-inline)] md:mb-12">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="tech-label text-starlight/75">03 / Selected Work</p>
             <h2
               id="projects-heading"
-              className="mt-2.5 font-display text-[clamp(2.2rem,4.4vw,3.5rem)] font-medium leading-[1.03] tracking-[-0.03em] text-frost-white"
+              className="mt-2.5 font-display text-[clamp(2rem,4.4vw,3.5rem)] font-medium leading-[1.03] tracking-[-0.03em] text-frost-white"
             >
               Projects
             </h2>
