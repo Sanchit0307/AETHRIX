@@ -2,19 +2,24 @@ import { useEffect, useState } from 'react'
 import { useSmoothScroll } from '@/app/providers/smoothScrollContext'
 import { NAV_ITEMS, type NavItem } from '@/data/projects'
 import { webShooterController } from '@/features/webShooter/controller'
+import { navigateTo, useAppRoute } from '@/lib/router'
 
 export function Navigation() {
   const { scrollTo } = useSmoothScroll()
+  const route = useAppRoute()
   const [activeId, setActiveId] = useState<NavItem['id']>('home')
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
+    if (route !== '/') return
+
     const sections: Array<{ id: NavItem['id']; el: HTMLElement | null }> = [
       { id: 'home', el: document.getElementById('home') },
       { id: 'about', el: document.getElementById('about') },
       { id: 'projects', el: document.getElementById('projects') },
       { id: 'stack', el: document.getElementById('stack') },
       { id: 'dashboard', el: document.getElementById('dashboard') },
+      { id: 'certifications', el: document.getElementById('certifications') },
       { id: 'contact', el: document.getElementById('contact') },
     ]
 
@@ -50,7 +55,7 @@ export function Navigation() {
       observer.disconnect()
       portraitObserver.disconnect()
     }
-  }, [])
+  }, [route])
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -64,8 +69,18 @@ export function Navigation() {
   const handleNavigate = (id: NavItem['id']) => {
     setMobileOpen(false)
     setActiveId(id)
+    if (route === '/certifications' && id === 'certifications') {
+      scrollTo(0)
+      return
+    }
+    if (route !== '/') {
+      navigateTo(id === 'home' ? '/' : `/#${id}`)
+      return
+    }
     scrollTo(`#${id}`)
   }
+
+  const isCertificationsRoute = route === '/certifications'
 
   return (
     <header
@@ -75,7 +90,7 @@ export function Navigation() {
       <div className="mx-auto flex h-16 max-w-[var(--content-max-width)] items-center justify-between gap-4 px-[var(--gutter-inline)]">
         <div className="flex items-center gap-3.5">
           <a
-            href="#home"
+            href={route === '/' ? '#home' : '/'}
             onClick={(event) => {
               event.preventDefault()
               handleNavigate('home')
@@ -121,19 +136,33 @@ export function Navigation() {
         </div>
 
         <nav aria-label="Primary navigation" className="hidden md:block">
-          <ul className="flex items-center gap-7 lg:gap-8">
+          <ul className="flex items-center gap-4 lg:gap-6 xl:gap-7">
             {NAV_ITEMS.map((item) => {
-              const isActive = activeId === item.id
+              const isActive = isCertificationsRoute
+                ? item.id === 'certifications'
+                : activeId === item.id
+              const href =
+                isCertificationsRoute && item.id === 'certifications'
+                  ? '/certifications'
+                  : route === '/'
+                    ? `#${item.id}`
+                    : `/#${item.id}`
               return (
                 <li key={item.id}>
                   <a
-                    href={`#${item.id}`}
-                    aria-current={isActive ? 'location' : undefined}
+                    href={href}
+                    aria-current={
+                      isActive
+                        ? isCertificationsRoute && item.id === 'certifications'
+                          ? 'page'
+                          : 'location'
+                        : undefined
+                    }
                     onClick={(event) => {
                       event.preventDefault()
                       handleNavigate(item.id)
                     }}
-                    className={`relative inline-flex items-center py-1 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors duration-200 ${
+                    className={`relative inline-flex items-center py-1 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-200 lg:text-[11px] lg:tracking-[0.16em] ${
                       isActive
                         ? 'text-frost-white'
                         : 'text-silver-grey hover:text-frost-white'
@@ -172,12 +201,26 @@ export function Navigation() {
         >
           <ul className="flex flex-col divide-y divide-starlight/8">
             {NAV_ITEMS.map((item, idx) => {
-              const isActive = activeId === item.id
+              const isActive = isCertificationsRoute
+                ? item.id === 'certifications'
+                : activeId === item.id
+              const href =
+                isCertificationsRoute && item.id === 'certifications'
+                  ? '/certifications'
+                  : route === '/'
+                    ? `#${item.id}`
+                    : `/#${item.id}`
               return (
                 <li key={item.id}>
                   <a
-                    href={`#${item.id}`}
-                    aria-current={isActive ? 'location' : undefined}
+                    href={href}
+                    aria-current={
+                      isActive
+                        ? isCertificationsRoute && item.id === 'certifications'
+                          ? 'page'
+                          : 'location'
+                        : undefined
+                    }
                     onClick={(event) => {
                       event.preventDefault()
                       handleNavigate(item.id)

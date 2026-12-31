@@ -76,7 +76,7 @@ export const PROJECTS: readonly ProjectEntry[] = [
 ] as const
 
 export interface NavItem {
-  id: 'home' | 'about' | 'projects' | 'stack' | 'dashboard' | 'contact'
+  id: 'home' | 'about' | 'projects' | 'stack' | 'dashboard' | 'certifications' | 'contact'
   label: string
 }
 
@@ -86,6 +86,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'projects', label: 'Projects' },
   { id: 'stack', label: 'Stack' },
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'certifications', label: 'Certifications' },
   { id: 'contact', label: 'Contact' },
 ] as const
 

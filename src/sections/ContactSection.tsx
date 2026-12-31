@@ -201,7 +201,7 @@ export function ContactSection() {
           data-contact-item
           className="border-b border-starlight/12 pb-8 md:pb-12"
         >
-          <p className="tech-label text-starlight/75">06 / Contact</p>
+          <p className="tech-label text-starlight/75">07 / Contact</p>
           <h2
             id="contact-heading"
             className="mt-3 max-w-4xl font-display text-[clamp(2rem,5.4vw,4.5rem)] font-medium leading-[1.03] tracking-[-0.035em] text-frost-white md:mt-4"
