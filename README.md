@@ -4,8 +4,6 @@ AETHRIX is the personal portfolio of **Sanchit Marwah**, built as an immersive, 
 
 <p align="center">
   <a href="https://aethrix-sanchit.vercel.app/"><strong>Live Portfolio ↗</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Sanchit0307/AETHRIX"><strong>Source Code ↗</strong></a>
 </p>
 
 ---
@@ -27,21 +25,7 @@ The visual direction is intentionally minimal and cinematic: a dark starfield, r
 - **Contact and résumé** — direct contact information and résumé access.
 - **SEO and security foundations** — metadata, sitemap, robots configuration and baseline HTTP security headers. The CSP is currently configured in Report-Only mode while compatibility is monitored.
 
-## Screenshots
 
-The screenshots below are intended to show the real interface: the home experience, selected projects, GitHub dashboard and interactive technology cards.
-
-> Screenshot assets are being added under `docs/screenshots/`. Once those files are present on this branch, the images will render here.
-
-<p align="center">
-  <img src="./docs/screenshots/home.webp" alt="AETHRIX home page with its cosmic starfield hero" width="48%" />
-  <img src="./docs/screenshots/projects.webp" alt="AETHRIX selected projects showcase" width="48%" />
-</p>
-
-<p align="center">
-  <img src="./docs/screenshots/dashboard.webp" alt="AETHRIX GitHub developer activity dashboard" width="48%" />
-  <img src="./docs/screenshots/tech-stack.webp" alt="AETHRIX interactive technology stack cards" width="48%" />
-</p>
 
 ## Technology stack
 
@@ -138,7 +122,6 @@ AETHRIX is deployed on Vercel:
 **Sanchit Marwah**  
 Computer Science student · Developer · Building digital experiences
 
-- GitHub: [@Sanchit0307](https://github.com/Sanchit0307)
 - Portfolio: [aethrix-sanchit.vercel.app](https://aethrix-sanchit.vercel.app)
 
 ---
